@@ -152,9 +152,6 @@ void DeviceHelper::initDeviceTree(QTreeWidget *treeWidget)
 
             treeWidget->clear();
 
-            //展开节点的索引集合
-            QStringList listExpandItem = AppConfig::ExpandItem.split(",");
-
             //从接口返回数据中整理启用的摄像机及NVR分组
             QList<QJsonObject> ipcList;
             QStringList nvrNames;
@@ -205,11 +202,11 @@ void DeviceHelper::initDeviceTree(QTreeWidget *treeWidget)
                         }
                     }
                 }
+            }
 
-                //根据展开节点的记录来展开对应节点
-                if (listExpandItem.contains(QString::number(i))) {
-                    treeWidget->expandItem(itemNvr);
-                }
+            //只展开录像机节点显示摄像机列表,不展开摄像机节点(不显示主/子码流节点)
+            for (int i = 0; i < treeWidget->topLevelItemCount(); ++i) {
+                treeWidget->topLevelItem(i)->setExpanded(true);
             }
 
             //填充图标
