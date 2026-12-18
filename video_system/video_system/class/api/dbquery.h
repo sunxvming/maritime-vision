@@ -5,6 +5,7 @@
 #include "dbconnthread.h"
 #include "devicebutton.h"
 #include <functional>
+#include <QJsonArray>
 
 class DbQuery
 {
@@ -32,6 +33,7 @@ public:
 
     //载入+清空+删除+批量删除 摄像机信息
     static void loadIpcInfo(std::function<void()> onDone = nullptr);
+    static void updateIpcInfo(const QJsonArray &ipcList);
     static void clearIpcInfo();
     static void deleteIpcInfo(const QString &nvrName);
     static void deleteIpcInfos(const QString &ids, std::function<void()> onDone = nullptr);

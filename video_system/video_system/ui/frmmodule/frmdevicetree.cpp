@@ -8,17 +8,22 @@
 frmDeviceTree::frmDeviceTree(QWidget *parent) : QWidget(parent), ui(new Ui::frmDeviceTree)
 {
     ui->setupUi(this);
-
-    DbQuery::loadIpcInfo([this]() {
-        this->initForm();
-        this->initAction();
-    });
-
+    this->initForm();
+    this->initAction();
 }
 
 frmDeviceTree::~frmDeviceTree()
 {
     delete ui;
+}
+
+void frmDeviceTree::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+
+    //先清空树状列表,再请求服务器数据
+    ui->treeWidget->clear();
+    DeviceHelper::initDeviceTree();
 }
 
 bool frmDeviceTree::eventFilter(QObject *watched, QEvent *event)
@@ -66,10 +71,8 @@ void frmDeviceTree::initForm()
     treePressed = false;
     ui->treeWidget->viewport()->installEventFilter(this);
 
-    //初始化树状列表加载设备信息
+    //设置树状列表控件,数据在showEvent中请求加载
     DeviceHelper::setTreeWidget(ui->treeWidget);
-    DeviceHelper::initDeviceTree();
-    DeviceHelper::initVideoIcon();
 
     connect(AppEvent::Instance(), SIGNAL(exitAll()), this, SLOT(exitAll()));
     connect(AppEvent::Instance(), SIGNAL(fileDragOpen()), this, SLOT(fileDragOpen()));

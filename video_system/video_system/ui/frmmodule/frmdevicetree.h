@@ -17,6 +17,7 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event);
+    void showEvent(QShowEvent *event) override;
 
 private:
     Ui::frmDeviceTree *ui;

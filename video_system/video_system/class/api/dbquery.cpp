@@ -139,87 +139,91 @@ void DbQuery::addNvrInfo(const QString &ip, const QString &name, const QString &
     DbHelper::execSql(sql);
 }
 
+void DbQuery::updateIpcInfo(const QJsonArray &ipcList)
+{
+    DbData::IpcInfo_Count = 0;
+    DbData::IpcInfo_IpcID.clear();
+    DbData::IpcInfo_IpcName.clear();
+    DbData::IpcInfo_NvrName.clear();
+    DbData::IpcInfo_IpcType.clear();
+    DbData::IpcInfo_OnvifAddr.clear();
+    DbData::IpcInfo_ProfileToken.clear();
+    DbData::IpcInfo_VideoSource.clear();
+    DbData::IpcInfo_RtspMain.clear();
+    DbData::IpcInfo_RtspSub.clear();
+    DbData::IpcInfo_IpcPosition.clear();
+    DbData::IpcInfo_IpcImage.clear();
+    DbData::IpcInfo_IpcX.clear();
+    DbData::IpcInfo_IpcY.clear();
+    DbData::IpcInfo_UserName.clear();
+    DbData::IpcInfo_UserPwd.clear();
+    DbData::IpcInfo_IpcEnable.clear();
+    DbData::IpcInfo_IpcOnline.clear();
+
+    for (const QJsonValue &val : ipcList) {
+        QJsonObject obj = val.toObject();
+
+        int ipcID = obj.value("ipc_id").toInt();
+        QString ipcName = obj.value("ipc_name").toString();
+        QString nvrName = obj.value("nvr_name").toString();
+        QString ipcType = obj.value("ipc_type").toString();
+        QString onvifAddr = obj.value("onvif_addr").toString();
+        QString profileToken = obj.value("profile_token").toString();
+        QString videoSource = obj.value("video_source").toString();
+        QString rtspMain = obj.value("rtsp_main").toString();
+        QString rtspSub = obj.value("rtsp_sub").toString();
+        QString ipcPosition = obj.value("ipc_position").toString();
+        QString ipcImage = obj.value("ipc_image").toString();
+        int ipcX = obj.value("ipc_x").toInt();
+        int ipcY = obj.value("ipc_y").toInt();
+        QString userName = obj.value("user_name").toString();
+        QString userPwd = obj.value("user_pwd").toString();
+        QString ipcEnable = obj.value("ipc_enable").toString();
+
+        if (ipcEnable != "启用") {
+            continue;
+        }
+
+        DbData::IpcInfo_Count++;
+        DbData::IpcInfo_IpcID << ipcID;
+        DbData::IpcInfo_IpcName << ipcName;
+        DbData::IpcInfo_NvrName << nvrName;
+        DbData::IpcInfo_IpcType << ipcType;
+        DbData::IpcInfo_OnvifAddr << onvifAddr;
+        DbData::IpcInfo_ProfileToken << profileToken;
+        DbData::IpcInfo_VideoSource << videoSource;
+        DbData::IpcInfo_RtspMain << rtspMain;
+        DbData::IpcInfo_RtspSub << rtspSub;
+        DbData::IpcInfo_IpcPosition << ipcPosition;
+        DbData::IpcInfo_IpcImage << ipcImage;
+        DbData::IpcInfo_IpcX << ipcX;
+        DbData::IpcInfo_IpcY << ipcY;
+        DbData::IpcInfo_UserName << userName;
+        DbData::IpcInfo_UserPwd << userPwd;
+        DbData::IpcInfo_IpcEnable << ipcEnable;
+        DbData::IpcInfo_IpcOnline << false;
+    }
+
+    if (DbData::IpcInfo_Count > 0) {
+        for (int i = 0; i < DbData::IpcInfo_Count; ++i) {
+            QString imageName = DbData::IpcInfo_IpcImage.at(i);
+            if (!imageName.contains("无")) {
+                AppData::CurrentImage = imageName;
+                break;
+            }
+        }
+    }
+
+    if (AppData::MapNames.size() > 0 && !AppData::MapNames.contains(AppData::CurrentImage)) {
+        AppData::CurrentImage = AppData::MapNames.at(0);
+    }
+}
+
 void DbQuery::loadIpcInfo(std::function<void()> onDone)
 {
     ApiClient::instance()->getAllIpc(
         [onDone](const QJsonArray &ipcList) {
-            DbData::IpcInfo_Count = 0;
-            DbData::IpcInfo_IpcID.clear();
-            DbData::IpcInfo_IpcName.clear();
-            DbData::IpcInfo_NvrName.clear();
-            DbData::IpcInfo_IpcType.clear();
-            DbData::IpcInfo_OnvifAddr.clear();
-            DbData::IpcInfo_ProfileToken.clear();
-            DbData::IpcInfo_VideoSource.clear();
-            DbData::IpcInfo_RtspMain.clear();
-            DbData::IpcInfo_RtspSub.clear();
-            DbData::IpcInfo_IpcPosition.clear();
-            DbData::IpcInfo_IpcImage.clear();
-            DbData::IpcInfo_IpcX.clear();
-            DbData::IpcInfo_IpcY.clear();
-            DbData::IpcInfo_UserName.clear();
-            DbData::IpcInfo_UserPwd.clear();
-            DbData::IpcInfo_IpcEnable.clear();
-            DbData::IpcInfo_IpcOnline.clear();
-
-            for (const QJsonValue &val : ipcList) {
-                QJsonObject obj = val.toObject();
-
-                int ipcID = obj.value("ipc_id").toInt();
-                QString ipcName = obj.value("ipc_name").toString();
-                QString nvrName = obj.value("nvr_name").toString();
-                QString ipcType = obj.value("ipc_type").toString();
-                QString onvifAddr = obj.value("onvif_addr").toString();
-                QString profileToken = obj.value("profile_token").toString();
-                QString videoSource = obj.value("video_source").toString();
-                QString rtspMain = obj.value("rtsp_main").toString();
-                QString rtspSub = obj.value("rtsp_sub").toString();
-                QString ipcPosition = obj.value("ipc_position").toString();
-                QString ipcImage = obj.value("ipc_image").toString();
-                int ipcX = obj.value("ipc_x").toInt();
-                int ipcY = obj.value("ipc_y").toInt();
-                QString userName = obj.value("user_name").toString();
-                QString userPwd = obj.value("user_pwd").toString();
-                QString ipcEnable = obj.value("ipc_enable").toString();
-
-                if (ipcEnable != "启用") {
-                    continue;
-                }
-
-                DbData::IpcInfo_Count++;
-                DbData::IpcInfo_IpcID << ipcID;
-                DbData::IpcInfo_IpcName << ipcName;
-                DbData::IpcInfo_NvrName << nvrName;
-                DbData::IpcInfo_IpcType << ipcType;
-                DbData::IpcInfo_OnvifAddr << onvifAddr;
-                DbData::IpcInfo_ProfileToken << profileToken;
-                DbData::IpcInfo_VideoSource << videoSource;
-                DbData::IpcInfo_RtspMain << rtspMain;
-                DbData::IpcInfo_RtspSub << rtspSub;
-                DbData::IpcInfo_IpcPosition << ipcPosition;
-                DbData::IpcInfo_IpcImage << ipcImage;
-                DbData::IpcInfo_IpcX << ipcX;
-                DbData::IpcInfo_IpcY << ipcY;
-                DbData::IpcInfo_UserName << userName;
-                DbData::IpcInfo_UserPwd << userPwd;
-                DbData::IpcInfo_IpcEnable << ipcEnable;
-                DbData::IpcInfo_IpcOnline << false;
-            }
-
-            if (DbData::IpcInfo_Count > 0) {
-                for (int i = 0; i < DbData::IpcInfo_Count; ++i) {
-                    QString imageName = DbData::IpcInfo_IpcImage.at(i);
-                    if (!imageName.contains("无")) {
-                        AppData::CurrentImage = imageName;
-                        break;
-                    }
-                }
-            }
-
-            if (AppData::MapNames.size() > 0 && !AppData::MapNames.contains(AppData::CurrentImage)) {
-                AppData::CurrentImage = AppData::MapNames.at(0);
-            }
-
+            DbQuery::updateIpcInfo(ipcList);
             if (onDone) onDone();
         },
         [onDone](const QString &error) {

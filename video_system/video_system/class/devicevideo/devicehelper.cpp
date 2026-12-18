@@ -10,6 +10,9 @@
 #include "urlhelper.h"
 #include "frmvideopreview.h"
 #include "frmmsglist.h"
+#include "ApiClient.h"
+#include <QJsonArray>
+#include <QJsonObject>
 
 namespace {
 QLabel *labMap = NULL;              //显示背景图和存放设备控件
@@ -117,10 +120,11 @@ void DeviceHelper::initDeviceTree()
 
 void DeviceHelper::initDeviceTree(QTreeWidget *treeWidget)
 {
-    if (!deviceTree) {
+    if (!deviceTree || !treeWidget) {
         return;
     }
 
+    //先清空树状列表
     treeWidget->clear();
     treeWidget->setAnimated(false);
     treeWidget->setHeaderHidden(true);
@@ -139,56 +143,84 @@ void DeviceHelper::initDeviceTree(QTreeWidget *treeWidget)
         treeWidget->setIconSize(QSize(25, 25));
     }
 
-    //展开节点的索引集合
-    QStringList listExpandItem = AppConfig::ExpandItem.split(",");
+    //从服务器获取摄像机列表,再填充树状列表
+    ApiClient::instance()->getAllIpc(
+        [treeWidget](const QJsonArray &list) {
 
-    //从数据库中加载,先加载NVR,再遍历NVR下面的IPC
-    QStringList nvrNames;
-    for (int i = 0; i < DbData::NvrInfo_Count; ++i) {
-        //添加录像机节点
-        QString nvrName = DbData::NvrInfo_NvrName.at(i);
-        QString nvrIP = DbData::NvrInfo_NvrIP.at(i);
-        //过滤一样的名字的只添加一次
-        if (nvrNames.contains(nvrName)) {
-            continue;
-        }
+            //同步全局摄像机数据(过滤未启用设备)
+            DbQuery::updateIpcInfo(list);
 
-        nvrNames << nvrName;
-        QTreeWidgetItem *itemNvr = new QTreeWidgetItem(treeWidget);
-        itemNvr->setText(0, nvrName);
-        itemNvr->setData(0, Qt::UserRole, nvrIP);
+            treeWidget->clear();
 
-        //循环添加录像机下的摄像机节点
-        for (int j = 0; j < DbData::IpcInfo_Count; j++) {
-            if (DbData::IpcInfo_NvrName.at(j) == nvrName) {
-                QString ipcName = DbData::IpcInfo_IpcName.at(j);
-                QString rtspMain = DbData::IpcInfo_RtspMain.at(j);
-                QString rtspSub = DbData::IpcInfo_RtspSub.at(j);
-                QString rtspAddr = DbData::getRtspAddr(j);
+            //展开节点的索引集合
+            QStringList listExpandItem = AppConfig::ExpandItem.split(",");
 
-                //添加摄像机节点
-                QTreeWidgetItem *itemIpc = new QTreeWidgetItem(itemNvr);
-                itemIpc->setText(0, ipcName);
-                itemIpc->setData(0, Qt::UserRole, rtspAddr);
+            //从接口返回数据中整理启用的摄像机及NVR分组
+            QList<QJsonObject> ipcList;
+            QStringList nvrNames;
+            for (const QJsonValue &val : list) {
+                QJsonObject obj = val.toObject();
+                if (obj.value("ipc_enable").toString() != "启用") {
+                    continue;
+                }
 
-                //主码流子码流节点
-                if (AppConfig::TreeRtsp) {
-                    QTreeWidgetItem *itemRtspMain = new QTreeWidgetItem(itemIpc);
-                    itemRtspMain->setText(0, "主码流");
-                    itemRtspMain->setData(0, Qt::UserRole, rtspMain);
+                ipcList.append(obj);
 
-                    QTreeWidgetItem *itemRtspSub = new QTreeWidgetItem(itemIpc);
-                    itemRtspSub->setText(0, "子码流");
-                    itemRtspSub->setData(0, Qt::UserRole, rtspSub);
+                QString nvrName = obj.value("nvr_name").toString();
+                if (!nvrNames.contains(nvrName)) {
+                    nvrNames << nvrName;
                 }
             }
-        }
 
-        //根据展开节点的记录来展开对应节点
-        if (listExpandItem.contains(QString::number(i))) {
-            treeWidget->expandItem(itemNvr);
+            //先加载NVR,再遍历NVR下面的IPC
+            for (int i = 0; i < nvrNames.size(); ++i) {
+                //添加录像机节点
+                QString nvrName = nvrNames.at(i);
+                QTreeWidgetItem *itemNvr = new QTreeWidgetItem(treeWidget);
+                itemNvr->setText(0, nvrName);
+                itemNvr->setData(0, Qt::UserRole, nvrName);
+
+                //循环添加录像机下的摄像机节点
+                for (const QJsonObject &obj : ipcList) {
+                    if (obj.value("nvr_name").toString() == nvrName) {
+                        QString ipcName = obj.value("ipc_name").toString();
+                        QString rtspMain = obj.value("rtsp_main").toString();
+                        QString rtspSub = obj.value("rtsp_sub").toString();
+                        QString rtspAddr = (AppConfig::RtspType == 0) ? rtspMain : rtspSub;
+
+                        //添加摄像机节点
+                        QTreeWidgetItem *itemIpc = new QTreeWidgetItem(itemNvr);
+                        itemIpc->setText(0, ipcName);
+                        itemIpc->setData(0, Qt::UserRole, rtspAddr);
+
+                        //主码流子码流节点
+                        if (AppConfig::TreeRtsp) {
+                            QTreeWidgetItem *itemRtspMain = new QTreeWidgetItem(itemIpc);
+                            itemRtspMain->setText(0, "主码流");
+                            itemRtspMain->setData(0, Qt::UserRole, rtspMain);
+
+                            QTreeWidgetItem *itemRtspSub = new QTreeWidgetItem(itemIpc);
+                            itemRtspSub->setText(0, "子码流");
+                            itemRtspSub->setData(0, Qt::UserRole, rtspSub);
+                        }
+                    }
+                }
+
+                //根据展开节点的记录来展开对应节点
+                if (listExpandItem.contains(QString::number(i))) {
+                    treeWidget->expandItem(itemNvr);
+                }
+            }
+
+            //填充图标
+            initVideoIcon();
+        },
+        [treeWidget](const QString &err) {
+            qDebug() << TIMEMS << "initDeviceTree error:" << err;
+            treeWidget->clear();
+            QUIHelper::showMessageBoxError("加载设备列表失败，请检查服务器连接！", 3);
         }
-    }
+    );
 }
 
 void DeviceHelper::initVideoIcon()
