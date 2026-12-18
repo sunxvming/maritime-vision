@@ -13,6 +13,9 @@ class ApiClient : public QObject
 {
     Q_OBJECT
 public:
+    //HTTP请求默认超时时间(毫秒)
+    static constexpr int DefaultTimeoutMs = 3000;
+
     explicit ApiClient(const QString &baseUrl = QString(), QObject *parent = nullptr);
     ~ApiClient();
 

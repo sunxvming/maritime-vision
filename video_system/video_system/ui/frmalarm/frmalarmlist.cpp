@@ -22,7 +22,6 @@ frmAlarmList::frmAlarmList(QWidget *parent) : QWidget(parent), ui(new Ui::frmAla
     totalCount  = 0;
     this->initForm();
     this->initTable();
-    this->loadPage(1);
 }
 
 frmAlarmList::~frmAlarmList()
@@ -30,15 +29,39 @@ frmAlarmList::~frmAlarmList()
     delete ui;
 }
 
+void frmAlarmList::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+
+    //清空筛查下拉框并重新加载
+    while (ui->cboxCamera->count() > 1) ui->cboxCamera->removeItem(1);
+    while (ui->cboxAlgo->count() > 1) ui->cboxAlgo->removeItem(1);
+    ui->cboxCamera->setCurrentIndex(0);
+    ui->cboxAlgo->setCurrentIndex(0);
+    loadCameraList();
+    loadAlgorithmList();
+    loadPage(1);
+}
+
+void frmAlarmList::clearList()
+{
+    model->setRowCount(0);
+    currentPage = 1;
+    totalPages = 1;
+    totalCount = 0;
+    ui->labTotal->setText("共 0 条");
+    ui->labPageInfo->setText("第 1 / 1 页");
+    ui->btnPrevPage->setEnabled(false);
+    ui->btnNextPage->setEnabled(false);
+    ui->btnFirstPage->setEnabled(false);
+    ui->btnLastPage->setEnabled(false);
+}
+
 void frmAlarmList::initForm()
 {
     // Default time range: last 7 days
     ui->dtEnd->setDateTime(QDateTime::currentDateTime());
     ui->dtStart->setDateTime(QDateTime::currentDateTime().addDays(-7));
-
-    // Load camera and algorithm lists for dropdowns
-    loadCameraList();
-    loadAlgorithmList();
 
     // Note: Qt auto-connects slots named on_<objectName>_<signalName>
     // So we don't need manual connect() for btnSearch, btnReset, etc.
@@ -73,7 +96,9 @@ void frmAlarmList::loadData()
 
 void frmAlarmList::loadPage(int page)
 {
+    clearList();
     currentPage = page;
+    int seq = ++m_pageSeq;
 
     QString path = QString("/api/v1/alarm-events?page=%1&page_size=%2").arg(page).arg(PAGE_SIZE);
 
@@ -90,13 +115,15 @@ void frmAlarmList::loadPage(int page)
     path += "&start_time=" + startTime + "&end_time=" + endTime;
 
     ApiClient::instance()->get(path,
-        [this](const QJsonObject &data) {
+        [this, seq](const QJsonObject &data) {
+            if (seq != m_pageSeq) return;
             onPageDataLoaded(data);
         },
-        [this](const QString &err) {
+        [this, seq](const QString &err) {
+            if (seq != m_pageSeq) return;
             qDebug() << TIMEMS << "loadAlarmEvents error:" << err;
-            model->setRowCount(0);
-            QUIHelper::showMessageBoxError("加载报警数据失败，请检查服务器连接！", 3);
+            clearList();
+            QUIHelper::showMessageBoxError("加载数据失败，请检查服务器连接！", 6);
         }
     );
 }
@@ -356,11 +383,14 @@ void frmAlarmList::on_tableView_doubleClicked(const QModelIndex &index)
 
 void frmAlarmList::loadCameraList()
 {
+    int seq = ++m_cameraSeq;
     ApiClient::instance()->get("/api/v1/ipc",
-        [this](const QJsonObject &data) {
+        [this, seq](const QJsonObject &data) {
+            if (seq != m_cameraSeq) return;
             onCameraListLoaded(data);
         },
-        [](const QString &err) {
+        [this, seq](const QString &err) {
+            if (seq != m_cameraSeq) return;
             qDebug() << TIMEMS << "loadCameraList error:" << err;
         }
     );
@@ -383,11 +413,14 @@ void frmAlarmList::onCameraListLoaded(const QJsonObject &respData)
 
 void frmAlarmList::loadAlgorithmList()
 {
+    int seq = ++m_algoSeq;
     ApiClient::instance()->get("/api/v1/algorithms",
-        [this](const QJsonObject &data) {
+        [this, seq](const QJsonObject &data) {
+            if (seq != m_algoSeq) return;
             onAlgorithmListLoaded(data);
         },
-        [](const QString &err) {
+        [this, seq](const QString &err) {
+            if (seq != m_algoSeq) return;
             qDebug() << TIMEMS << "loadAlgorithmList error:" << err;
         }
     );

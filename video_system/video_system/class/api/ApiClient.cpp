@@ -89,7 +89,7 @@ void ApiClient::get(const QString &path, SuccessCB onSuccess, FailedCB onFailed)
         this->handleResponse(resp, onSuccess, onFailed);
     }).onFailed([onFailed](const QString &err) {
         if (onFailed) onFailed(err);
-    }).exec();
+    }).timeoutMs(DefaultTimeoutMs).exec();
 }
 
 void ApiClient::post(const QString &path, const QJsonObject &body, SuccessCB onSuccess, FailedCB onFailed)
@@ -101,7 +101,7 @@ void ApiClient::post(const QString &path, const QJsonObject &body, SuccessCB onS
         this->handleResponse(resp, onSuccess, onFailed);
     }).onFailed([onFailed](const QString &err) {
         if (onFailed) onFailed(err);
-    }).exec();
+    }).timeoutMs(DefaultTimeoutMs).exec();
 }
 
 void ApiClient::put(const QString &path, const QJsonObject &body, SuccessCB onSuccess, FailedCB onFailed)
@@ -113,7 +113,7 @@ void ApiClient::put(const QString &path, const QJsonObject &body, SuccessCB onSu
         this->handleResponse(resp, onSuccess, onFailed);
     }).onFailed([onFailed](const QString &err) {
         if (onFailed) onFailed(err);
-    }).exec();
+    }).timeoutMs(DefaultTimeoutMs).exec();
 }
 
 void ApiClient::del(const QString &path, SuccessCB onSuccess, FailedCB onFailed)
@@ -125,7 +125,7 @@ void ApiClient::del(const QString &path, SuccessCB onSuccess, FailedCB onFailed)
         this->handleResponse(resp, onSuccess, onFailed);
     }).onFailed([onFailed](const QString &err) {
         if (onFailed) onFailed(err);
-    }).exec();
+    }).timeoutMs(DefaultTimeoutMs).exec();
 }
 
 // ─── IpcInfo CRUD ─────────────────────────────────────────────────────────────
@@ -177,6 +177,7 @@ void ApiClient::filter_coefficients(double low, double high, double samprate, in
     m_httpClient->post(url).bodyWithJson(body)
         .onSuccess([onSuccess](const QJsonObject &resp) { if (onSuccess) onSuccess(resp); })
         .onFailed([onFailed](const QString &err) { if (onFailed) onFailed(err); })
+        .timeoutMs(DefaultTimeoutMs)
         .exec();
 }
 
@@ -194,5 +195,6 @@ void ApiClient::loadImage(const QString &path, ImageCB onSuccess, FailedCB onFai
         .onFailed([onFailed](const QString &err) {
             if (onFailed) onFailed(err);
         })
+        .timeoutMs(DefaultTimeoutMs)
         .exec();
 }

@@ -19,12 +19,29 @@ frmAlgorithmList::frmAlgorithmList(QWidget *parent) : QWidget(parent), ui(new Ui
     m_totalPages  = 1;
     this->initForm();
     this->initTable();
-    this->loadAllData();
 }
 
 frmAlgorithmList::~frmAlgorithmList()
 {
     delete ui;
+}
+
+void frmAlgorithmList::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    loadAllData();
+}
+
+void frmAlgorithmList::clearList()
+{
+    m_allData.clear();
+    m_currentPage = 1;
+    m_totalPages = 1;
+    model->setRowCount(0);
+    ui->labTotal->setText("共 0 条");
+    ui->labPageInfo->setText("第 1 / 1 页");
+    ui->btnPrevPage->setEnabled(false);
+    ui->btnNextPage->setEnabled(false);
 }
 
 void frmAlgorithmList::initForm()
@@ -56,14 +73,19 @@ void frmAlgorithmList::initTable()
 
 void frmAlgorithmList::loadAllData()
 {
+    clearList();
+    int seq = ++m_requestSeq;
+
     ApiClient::instance()->get("/api/v1/algorithms",
-        [this](const QJsonObject &data) {
+        [this, seq](const QJsonObject &data) {
+            if (seq != m_requestSeq) return;
             onAlgorithmsLoaded(data);
         },
-        [this](const QString &err) {
+        [this, seq](const QString &err) {
+            if (seq != m_requestSeq) return;
             qDebug() << TIMEMS << "loadAlgorithms error:" << err;
-            m_allData.clear();
-            QUIHelper::showMessageBoxError("加载算法数据失败，请检查服务器连接！", 3);
+            clearList();
+            QUIHelper::showMessageBoxError("加载数据失败，请检查服务器连接！", 6);
         }
     );
 }

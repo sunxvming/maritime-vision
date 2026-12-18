@@ -22,12 +22,29 @@ frmSceneList::frmSceneList(QWidget *parent) :
     ui->setupUi(this);
     this->initForm();
     this->initTable();
-    this->loadAllData();
 }
 
 frmSceneList::~frmSceneList()
 {
     delete ui;
+}
+
+void frmSceneList::showEvent(QShowEvent *event)
+{
+    QWidget::showEvent(event);
+    loadAllData();
+}
+
+void frmSceneList::clearList()
+{
+    m_allData.clear();
+    m_currentPage = 1;
+    m_totalPages = 1;
+    model->setRowCount(0);
+    ui->labTotal->setText("共 0 条");
+    ui->labPageInfo->setText("第 1 / 1 页");
+    ui->btnPrevPage->setEnabled(false);
+    ui->btnNextPage->setEnabled(false);
 }
 
 void frmSceneList::initForm()
@@ -65,9 +82,12 @@ void frmSceneList::refreshList()
 void frmSceneList::loadAllData()
 {
     qDebug() << TIMEMS << "loadAllData: Starting to load scenes...";
+    clearList();
+    int seq = ++m_requestSeq;
 
     ApiClient::instance()->get("/api/v1/alarm_scene",
-        [this](const QJsonObject &data) {
+        [this, seq](const QJsonObject &data) {
+            if (seq != m_requestSeq) return;
             qDebug() << TIMEMS << "loadAllData: Success callback, data:" << data;
             m_allData.clear();
             QJsonArray items = data.value("list").toArray();
@@ -87,10 +107,11 @@ void frmSceneList::loadAllData()
             qDebug() << TIMEMS << "loadAllData: Total" << totalCount << "scenes, showing page 1";
             showPage(1);
         },
-        [this](const QString &err) {
+        [this, seq](const QString &err) {
+            if (seq != m_requestSeq) return;
             qDebug() << TIMEMS << "loadScenes error:" << err;
-            m_allData.clear();
-            QUIHelper::showMessageBoxError("加载场景数据失败，请检查服务器连接！", 3);
+            clearList();
+            QUIHelper::showMessageBoxError("加载数据失败，请检查服务器连接！", 6);
         }
     );
 }

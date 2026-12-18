@@ -18,6 +18,9 @@ public:
     explicit frmAlarmList(QWidget *parent = 0);
     ~frmAlarmList();
 
+protected:
+    void showEvent(QShowEvent *event) override;
+
 signals:
     void showDetail(int alarmId);
 
@@ -29,6 +32,9 @@ private:
     int currentPage;
     int totalPages;
     int totalCount;
+    int m_pageSeq = 0;
+    int m_cameraSeq = 0;
+    int m_algoSeq = 0;
 
     // column indices
     enum Column {
@@ -49,6 +55,7 @@ private slots:
 
     void loadData();
     void loadPage(int page);
+    void clearList();
     void loadCameraList();
     void loadAlgorithmList();
 

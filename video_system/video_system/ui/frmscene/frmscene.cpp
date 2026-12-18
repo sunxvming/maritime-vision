@@ -43,6 +43,6 @@ void frmScene::showForm(const QString &mode, int id)
 
 void frmScene::showList()
 {
-    pageList->refreshList();
+    //列表页showEvent中会自动重新加载数据
     ui->stackedWidget->setCurrentIndex(0);
 }

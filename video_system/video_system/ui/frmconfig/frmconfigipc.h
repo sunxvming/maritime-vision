@@ -37,12 +37,14 @@ private:
 
     // 场景数据缓存
     QMap<int, QString> m_sceneMap;  // scene_id -> scene_name
+    int m_requestSeq = 0;
 
     // 加载数据
     void loadDataFromApi();
+    void clearList();
     void refreshTable();
-    void loadScenes();
-    void loadIpcList();
+    void loadScenes(int seq);
+    void loadIpcList(int seq);
     void onScenesLoaded(const QJsonObject &data);
     void onIpcDataLoaded(const QJsonArray &list);
     void onAllSavesCompleted(bool hasError);

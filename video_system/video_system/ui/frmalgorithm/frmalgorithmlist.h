@@ -21,6 +21,9 @@ public:
 
     void refreshList();
 
+protected:
+    void showEvent(QShowEvent *event) override;
+
 signals:
     void showForm(const QString &mode, int id);
 
@@ -34,6 +37,7 @@ private:
 
     int m_currentPage;
     int m_totalPages;
+    int m_requestSeq = 0;
 
     static const int PAGE_SIZE = 20;
 
@@ -55,6 +59,7 @@ private slots:
     void initTable();
 
     void loadAllData();
+    void clearList();
     void showPage(int page);
     void onAlgorithmsLoaded(const QJsonObject &respData);
 

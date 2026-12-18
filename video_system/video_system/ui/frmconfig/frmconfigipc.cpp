@@ -50,8 +50,9 @@ frmConfigIpc::~frmConfigIpc()
     delete ui;
 }
 
-void frmConfigIpc::showEvent(QShowEvent *)
+void frmConfigIpc::showEvent(QShowEvent *event)
 {
+    QWidget::showEvent(event);
     loadDataFromApi();
 }
 
@@ -149,14 +150,18 @@ void frmConfigIpc::ipcImageChanged()
     d_cbox_ipcImage->setDelegateValue(mapNames);
 }
 
-void frmConfigIpc::loadScenes()
+void frmConfigIpc::loadScenes(int seq)
 {
     ApiClient::instance()->get("/api/v1/alarm_scene",
-        [this](const QJsonObject &data) {
+        [this, seq](const QJsonObject &data) {
+            if (seq != m_requestSeq) return;
             onScenesLoaded(data);
         },
-        [](const QString &err) {
+        [this, seq](const QString &err) {
+            if (seq != m_requestSeq) return;
             qDebug() << TIMEMS << "loadScenes error:" << err;
+            clearList();
+            QUIHelper::showMessageBoxError("加载数据失败，请检查服务器连接！", 6);
         }
     );
 }
@@ -169,17 +174,21 @@ void frmConfigIpc::onScenesLoaded(const QJsonObject &respData)
         QJsonObject obj = val.toObject();
         m_sceneMap[obj["scene_id"].toInt()] = obj["scene_name"].toString();
     }
-    loadIpcList();
+    loadIpcList(m_requestSeq);
 }
 
-void frmConfigIpc::loadIpcList()
+void frmConfigIpc::loadIpcList(int seq)
 {
     ApiClient::instance()->getAllIpc(
-        [this](const QJsonArray &list) {
+        [this, seq](const QJsonArray &list) {
+            if (seq != m_requestSeq) return;
             onIpcDataLoaded(list);
         },
-        [](const QString &err) {
+        [this, seq](const QString &err) {
+            if (seq != m_requestSeq) return;
             qDebug() << TIMEMS << "loadDataFromApi error:" << err;
+            clearList();
+            QUIHelper::showMessageBoxError("加载数据失败，请检查服务器连接！", 6);
         }
     );
 }
@@ -246,7 +255,15 @@ void frmConfigIpc::onIpcDataLoaded(const QJsonArray &list)
 
 void frmConfigIpc::loadDataFromApi()
 {
-    loadScenes();
+    clearList();
+    int seq = ++m_requestSeq;
+    loadScenes(seq);
+}
+
+void frmConfigIpc::clearList()
+{
+    model->setRowCount(0);
+    m_sceneMap.clear();
 }
 
 void frmConfigIpc::refreshTable()
