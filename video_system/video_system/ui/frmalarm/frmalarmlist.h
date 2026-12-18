@@ -3,6 +3,7 @@
 
 #include <QWidget>
 #include <QModelIndex>
+#include <QJsonArray>
 
 class QStandardItemModel;
 
@@ -60,7 +61,7 @@ private slots:
     void loadAlgorithmList();
 
     void onPageDataLoaded(const QJsonObject &respData);
-    void onCameraListLoaded(const QJsonObject &respData);
+    void onCameraListLoaded(const QJsonArray &list);
     void onAlgorithmListLoaded(const QJsonObject &respData);
     void onBatchStatusCompleted(int failCount, int totalCount);
 

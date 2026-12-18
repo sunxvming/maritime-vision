@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1024</width>
-    <height>700</height>
+    <width>1174</width>
+    <height>759</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -29,7 +29,6 @@
    <property name="bottomMargin">
     <number>6</number>
    </property>
-   <!-- Filter bar -->
    <item>
     <widget class="QFrame" name="frameFilter">
      <property name="frameShape">
@@ -97,8 +96,17 @@
       </item>
       <item>
        <widget class="QComboBox" name="cboxCamera">
-        <property name="maximumWidth">
-         <number>150</number>
+        <property name="minimumSize">
+         <size>
+          <width>200</width>
+          <height>0</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>16777215</height>
+         </size>
         </property>
         <item>
          <property name="text">
@@ -116,8 +124,17 @@
       </item>
       <item>
        <widget class="QComboBox" name="cboxAlgo">
-        <property name="maximumWidth">
-         <number>150</number>
+        <property name="minimumSize">
+         <size>
+          <width>200</width>
+          <height>0</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>16777215</width>
+          <height>16777215</height>
+         </size>
         </property>
         <item>
          <property name="text">
@@ -135,6 +152,12 @@
       </item>
       <item>
        <widget class="QComboBox" name="cboxStatus">
+        <property name="minimumSize">
+         <size>
+          <width>100</width>
+          <height>0</height>
+         </size>
+        </property>
         <item>
          <property name="text">
           <string>全部</string>
@@ -187,7 +210,6 @@
      </layout>
     </widget>
    </item>
-   <!-- Batch operation bar -->
    <item>
     <widget class="QFrame" name="frameBatch">
      <property name="frameShape">
@@ -282,11 +304,9 @@
      </layout>
     </widget>
    </item>
-   <!-- Table -->
    <item>
     <widget class="QTableView" name="tableView"/>
    </item>
-   <!-- Pagination bar -->
    <item>
     <widget class="QFrame" name="framePage">
      <property name="frameShape">
@@ -294,9 +314,6 @@
      </property>
      <property name="frameShadow">
       <enum>QFrame::Raised</enum>
-     </property>
-     <property name="maximumHeight">
-      <number>40</number>
      </property>
      <layout class="QHBoxLayout" name="horizontalLayoutPage">
       <property name="spacing">
@@ -332,18 +349,12 @@
         <property name="text">
          <string>首页</string>
         </property>
-        <property name="maximumWidth">
-         <number>60</number>
-        </property>
        </widget>
       </item>
       <item>
        <widget class="QPushButton" name="btnPrevPage">
         <property name="text">
          <string>上一页</string>
-        </property>
-        <property name="maximumWidth">
-         <number>70</number>
         </property>
        </widget>
       </item>
@@ -355,9 +366,6 @@
         <property name="alignment">
          <set>Qt::AlignCenter</set>
         </property>
-        <property name="minimumWidth">
-         <number>100</number>
-        </property>
        </widget>
       </item>
       <item>
@@ -365,18 +373,12 @@
         <property name="text">
          <string>下一页</string>
         </property>
-        <property name="maximumWidth">
-         <number>70</number>
-        </property>
        </widget>
       </item>
       <item>
        <widget class="QPushButton" name="btnLastPage">
         <property name="text">
          <string>末页</string>
-        </property>
-        <property name="maximumWidth">
-         <number>60</number>
         </property>
        </widget>
       </item>

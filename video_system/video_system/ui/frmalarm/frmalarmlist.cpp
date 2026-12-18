@@ -384,29 +384,31 @@ void frmAlarmList::on_tableView_doubleClicked(const QModelIndex &index)
 void frmAlarmList::loadCameraList()
 {
     int seq = ++m_cameraSeq;
-    ApiClient::instance()->get("/api/v1/ipc",
-        [this, seq](const QJsonObject &data) {
+    ApiClient::instance()->getAllIpc(
+        [this, seq](const QJsonArray &list) {
             if (seq != m_cameraSeq) return;
-            onCameraListLoaded(data);
+            onCameraListLoaded(list);
         },
         [this, seq](const QString &err) {
             if (seq != m_cameraSeq) return;
             qDebug() << TIMEMS << "loadCameraList error:" << err;
+            while (ui->cboxCamera->count() > 1) {
+                ui->cboxCamera->removeItem(1);
+            }
         }
     );
 }
 
-void frmAlarmList::onCameraListLoaded(const QJsonObject &respData)
+void frmAlarmList::onCameraListLoaded(const QJsonArray &list)
 {
     while (ui->cboxCamera->count() > 1) {
         ui->cboxCamera->removeItem(1);
     }
 
-    QJsonArray items = respData.value("data").toArray();
-    for (const QJsonValue &val : items) {
+    for (const QJsonValue &val : list) {
         QJsonObject obj = val.toObject();
-        int id = obj["id"].toInt();
-        QString name = obj["name"].toString();
+        int id = obj["ipc_id"].toInt();
+        QString name = obj["ipc_name"].toString();
         ui->cboxCamera->addItem(name, id);
     }
 }
