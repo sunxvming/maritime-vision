@@ -55,3 +55,7 @@ QString AppData::SoundPath = QString();
 QList<QString> AppData::MapNames = QList<QString>();
 QList<QString> AppData::SoundNames = QList<QString>();
 QList<QString> AppData::PortNames = QList<QString>();
+
+//服务端口固定配置
+const int AppData::WebServerPort = 9001;
+const int AppData::AIServerPort = 9002;

@@ -3,6 +3,7 @@
 #include <QDebug>
 #include <QJsonArray>
 #include "app/appconfig.h"
+#include "app/appdata.h"
 
 // ─── Singleton ────────────────────────────────────────────────────────────────
 
@@ -11,7 +12,7 @@ ApiClient *ApiClient::s_instance = nullptr;
 ApiClient *ApiClient::instance()
 {
     if (!s_instance) {
-        s_instance = new ApiClient(AppConfig::WebServerUrl);
+        s_instance = new ApiClient(QString("http://%1:%2").arg(AppConfig::AIServerIp).arg(AppData::WebServerPort));
     }
     return s_instance;
 }

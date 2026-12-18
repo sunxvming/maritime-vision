@@ -8,6 +8,8 @@
 #include "devicehelper.h"
 #include "videohelper.h"
 #include "videowidgetx.h"
+#include "ApiClient.h"
+#include "ai/AiTcpClient.h"
 
 frmConfigSystem::frmConfigSystem(QWidget *parent) : QWidget(parent), ui(new Ui::frmConfigSystem)
 {
@@ -45,6 +47,11 @@ void frmConfigSystem::initForm()
 
 void frmConfigSystem::initAppConfig1()
 {
+    //服务器IP
+    ui->txtAIServerIp->setText(AppConfig::AIServerIp);
+    connect(ui->txtAIServerIp, SIGNAL(textChanged(QString)), this, SLOT(saveAppConfig1()));
+    connect(ui->txtAIServerIp, SIGNAL(editingFinished()), this, SLOT(applyServerIp()));
+
     QStringList listNavStyle;
     listNavStyle << "左侧+左侧" << "左侧+上侧" << "上侧+左侧" << "上侧+上侧";
     ui->cboxNavStyle->addItems(listNavStyle);
@@ -88,6 +95,11 @@ void frmConfigSystem::initAppConfig1()
 
 void frmConfigSystem::saveAppConfig1()
 {
+    QString aiServerIp = ui->txtAIServerIp->text().trimmed();
+    if (!aiServerIp.isEmpty() && AppConfig::AIServerIp != aiServerIp) {
+        AppConfig::AIServerIp = aiServerIp;
+    }
+
     int navStyle = ui->cboxNavStyle->currentIndex();
     if (AppConfig::NavStyle != navStyle) {
         //先要发个退出信号出去通知我要准备退出啦
@@ -135,6 +147,24 @@ void frmConfigSystem::saveAppConfig1()
     }
 
     AppConfig::writeConfig();
+}
+
+void frmConfigSystem::applyServerIp()
+{
+    QString aiServerIp = ui->txtAIServerIp->text().trimmed();
+    if (aiServerIp.isEmpty()) {
+        ui->txtAIServerIp->setText(AppConfig::AIServerIp);
+        return;
+    }
+
+    if (AppConfig::AIServerIp != aiServerIp) {
+        AppConfig::AIServerIp = aiServerIp;
+        AppConfig::writeConfig();
+    }
+
+    //重新设置业务接口地址及AI服务TCP地址,内部自动判断是否变化并重连
+    ApiClient::init(QString("http://%1:%2").arg(AppConfig::AIServerIp).arg(AppData::WebServerPort));
+    AiTcpClient::init(AppConfig::AIServerIp, AppData::AIServerPort);
 }
 
 void frmConfigSystem::initAppConfig2()

@@ -213,13 +213,10 @@ void AppInit::initDb()
     }
 
     DbQuery::loadNvrInfo();
-    ApiClient::init(AppConfig::WebServerUrl);
+    ApiClient::init(QString("http://%1:%2").arg(AppConfig::AIServerIp).arg(AppData::WebServerPort));
 
     // Start AI TCP client — connects to ai_service on port 9002, auto-reconnects on failure
-    {
-        QUrl url(AppConfig::AIServerUrl);
-        AiTcpClient::init(url.host(), url.port());
-    }
+    AiTcpClient::init(AppConfig::AIServerIp, AppData::AIServerPort);
     DbQuery::loadPollInfo();
     DbQuery::loadRecordInfo();
 

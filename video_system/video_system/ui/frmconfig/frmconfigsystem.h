@@ -25,6 +25,7 @@ private slots:
     //加载和保存基础配置参数1
     void initAppConfig1();
     void saveAppConfig1();
+    void applyServerIp();
 
     //加载和保存基础配置参数2
     void initAppConfig2();

@@ -11,8 +11,7 @@ QString AppConfig::LogoImage = ":/logo.svg";
 QString AppConfig::Copyright = QString::fromUtf8("物联网技术研究中心");
 QString AppConfig::TitleCn = QString::fromUtf8("船舶AI智能监控系统");
 QString AppConfig::TitleEn = "Security video management platform";
-QString AppConfig::WebServerUrl = "http://127.0.0.1:9001";
-QString AppConfig::AIServerUrl = "http://127.0.0.1:9002";
+QString AppConfig::AIServerIp = "127.0.0.1";
 
 
 
@@ -201,8 +200,17 @@ void AppConfig::readConfig()
     TitleCn = set.value("TitleCn", TitleCn).toString();
     TitleEn = set.value("TitleEn", TitleEn).toString();
 
-    WebServerUrl = set.value("WebServerUrl", WebServerUrl).toString();
-    AIServerUrl = set.value("AIServerUrl", AIServerUrl).toString();
+    //兼容旧配置:从WebServerUrl/AIServerUrl中提取服务器IP
+    if (set.contains("AIServerIp")) {
+        AIServerIp = set.value("AIServerIp", AIServerIp).toString();
+    } else if (set.contains("AIServerUrl")) {
+        AIServerIp = QUrl(set.value("AIServerUrl").toString()).host();
+    } else if (set.contains("WebServerUrl")) {
+        AIServerIp = QUrl(set.value("WebServerUrl").toString()).host();
+    }
+    if (AIServerIp.isEmpty()) {
+        AIServerIp = "127.0.0.1";
+    }
 
 
     set.endGroup();
@@ -468,6 +476,7 @@ void AppConfig::writeConfig()
     set.setValue("Copyright", Copyright);
     set.setValue("TitleCn", TitleCn);
     set.setValue("TitleEn", TitleEn);
+    set.setValue("AIServerIp", AIServerIp);
     set.endGroup();
 
     set.beginGroup("AppConfig2");

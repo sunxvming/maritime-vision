@@ -62,7 +62,11 @@ public:
     static QList<QString> MapNames;     //地图文件名称集合
     static QString SoundPath;           //声音目录
     static QList<QString> SoundNames;   //声音文件名称集合
-    static QList<QString> PortNames;    //串口号集合    
+    static QList<QString> PortNames;    //串口号集合
+
+    //服务端口固定配置
+    static const int WebServerPort;     //业务服务端口
+    static const int AIServerPort;      //推理服务端口
 };
 
 #endif // APPDATA_H

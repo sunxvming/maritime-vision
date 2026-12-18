@@ -19,8 +19,7 @@ public:
     static QString TitleEn;         //软件英文名称
 
 
-    static QString WebServerUrl;         //推理服务器地址
-    static QString AIServerUrl;         //推理服务器地址
+    static QString AIServerIp;          //推理服务器IP地址
 
     //基本配置参数2
     static int RecordsPerpage;      //表格分页时每页数据

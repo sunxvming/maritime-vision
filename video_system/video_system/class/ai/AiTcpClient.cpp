@@ -14,7 +14,19 @@ void AiTcpClient::init(const QString &host, quint16 port)
 {
     if (!s_instance) {
         s_instance = new AiTcpClient(host, port, qApp);
+    } else {
+        s_instance->updateServer(host, port);
     }
+}
+
+void AiTcpClient::updateServer(const QString &host, quint16 port)
+{
+    if (m_host == host && m_port == port) return;
+    m_host = host;
+    m_port = port;
+    m_reconnectTimer->stop();
+    m_socket->abort();
+    tryReconnect();
 }
 
 AiTcpClient::AiTcpClient(const QString &host, quint16 port, QObject *parent)

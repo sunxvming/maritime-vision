@@ -5,7 +5,7 @@
 #include "DetectionResult.h"
 
 // Singleton TCP client that receives AI detection/alarm events from ai_service (port 9002).
-// Call AiTcpClient::init(host, port) once at startup; use AiTcpClient::instance() thereafter.
+// Call AiTcpClient::init(host, port) at startup; call again to switch server at runtime.
 class AiTcpClient : public QObject
 {
     Q_OBJECT
@@ -32,6 +32,7 @@ private slots:
 private:
     explicit AiTcpClient(const QString &host, quint16 port, QObject *parent = nullptr);
     void processMessage(const QByteArray &message);
+    void updateServer(const QString &host, quint16 port);
 
     QString      m_host;
     quint16      m_port;

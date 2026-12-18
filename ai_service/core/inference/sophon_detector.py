@@ -249,15 +249,15 @@ class SophonYOLODetector(Detector):
             t5 = time.perf_counter()
 
             model_name = self.bmodel_path.split("/")[-1]
-            self.logger.info(
-                f"[detect] "
-                f"push={1000*(t1-t0):.1f}ms "
-                f"infer={1000*(t2-t1):.1f}ms "
-                f"post={1000*(t4-t2):.1f}ms "
-                f"total={1000*(t5-t_start):.1f}ms "
-                f"dets={len(result)}"
-                f"model={model_name} "
-            )
+            # self.logger.info(
+            #     f"[detect] "
+            #     f"push={1000*(t1-t0):.1f}ms "
+            #     f"infer={1000*(t2-t1):.1f}ms "
+            #     f"post={1000*(t4-t2):.1f}ms "
+            #     f"total={1000*(t5-t_start):.1f}ms "
+            #     f"dets={len(result)} "
+            #     f"model={model_name} "
+            # )
             return result
 
         except Exception as e:
