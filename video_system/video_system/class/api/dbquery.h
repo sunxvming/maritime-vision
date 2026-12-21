@@ -32,7 +32,6 @@ public:
     static void addNvrInfo(const QString &ip, const QString &name, const QString &type);
 
     //载入+清空+删除+批量删除 摄像机信息
-    static void loadIpcInfo(std::function<void()> onDone = nullptr);
     static void updateIpcInfo(const QJsonArray &ipcList);
     static void clearIpcInfo();
     static void deleteIpcInfo(const QString &nvrName);

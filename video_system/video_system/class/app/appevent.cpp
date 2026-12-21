@@ -75,8 +75,8 @@ void AppEvent::slot_saveIpcInfo(bool load)
 {
     if (load) {
         DbQuery::loadNvrInfo();
-        DbQuery::loadIpcInfo();
         DbQuery::loadPollInfo();
+        //initDeviceTree内部会调用ApiClient::getAllIpc并同步摄像机数据
         DeviceHelper::initDeviceTree();
         DeviceHelper::initVideoIcon();
         DeviceHelper::initDeviceMap();

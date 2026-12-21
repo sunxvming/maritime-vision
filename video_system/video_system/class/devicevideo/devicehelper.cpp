@@ -147,8 +147,7 @@ void DeviceHelper::initDeviceTree(QTreeWidget *treeWidget)
     ApiClient::instance()->getAllIpc(
         [treeWidget](const QJsonArray &list) {
 
-            //同步全局摄像机数据(过滤未启用设备)
-            DbQuery::updateIpcInfo(list);
+            //ApiClient::getAllIpc已同步全局摄像机数据(过滤未启用设备)
 
             treeWidget->clear();
 
@@ -430,8 +429,14 @@ void DeviceHelper::saveDeviceButtonPosition()
         QSqlDatabase::database().rollback();
     } else {
         //重新加载
-        DbQuery::loadIpcInfo();
-        changeDeviceButtonPosition();
+        ApiClient::instance()->getAllIpc(
+            [](const QJsonArray &) {
+                changeDeviceButtonPosition();
+            },
+            [](const QString &error) {
+                qDebug() << TIMEMS << "saveDeviceButtonPosition: getAllIpc failed:" << error;
+            }
+        );
     }
 }
 

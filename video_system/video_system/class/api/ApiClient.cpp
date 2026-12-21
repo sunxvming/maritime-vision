@@ -135,9 +135,11 @@ void ApiClient::getAllIpc(IpcListCB onSuccess, FailedCB onFailed)
 {
     // Response: { code:0, data: { list:[...], total:N } }
     get("/api/v1/ipc", [onSuccess](const QJsonObject &data) {
-        if (onSuccess){
-             onSuccess(data.value("list").toArray());
-             DbQuery::updateIpcInfo(data.value("list").toArray());
+        QJsonArray list = data.value("list").toArray();
+        //先同步全局摄像机数据,再通知调用方
+        DbQuery::updateIpcInfo(list);
+        if (onSuccess) {
+            onSuccess(list);
         }
     }, onFailed);
 }

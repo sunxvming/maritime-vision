@@ -219,20 +219,6 @@ void DbQuery::updateIpcInfo(const QJsonArray &ipcList)
     }
 }
 
-void DbQuery::loadIpcInfo(std::function<void()> onDone)
-{
-    ApiClient::instance()->getAllIpc(
-        [onDone](const QJsonArray &ipcList) {
-            DbQuery::updateIpcInfo(ipcList);
-            if (onDone) onDone();
-        },
-        [onDone](const QString &error) {
-            qDebug() << TIMEMS << "loadIpcInfo: HTTP request failed:" << error;
-            if (onDone) onDone();
-        }
-    );
-}
-
 void DbQuery::clearIpcInfo()
 {
     DbHelper::clearTable("IpcInfo", AppConfig::LocalDbType);
@@ -361,10 +347,15 @@ void DbQuery::updatePosition(int id, const QString &position)
     data.insert("ipc_position", position);
 
     ApiClient::instance()->updateIpcPosition(id, data,
-        [id, position](const QJsonObject &) {
-            DbQuery::loadIpcInfo([]() {
-                AppEvent::Instance()->slot_saveIpcInfo();
-            });
+        [](const QJsonObject &) {
+            ApiClient::instance()->getAllIpc(
+                [](const QJsonArray &) {
+                    AppEvent::Instance()->slot_saveIpcInfo();
+                },
+                [](const QString &error) {
+                    qDebug() << TIMEMS << "updatePosition: reload ipc failed:" << error;
+                }
+            );
         },
         [](const QString &error) {
             qDebug() << TIMEMS << "updatePosition(id, position) failed:" << error;
