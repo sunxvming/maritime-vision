@@ -113,7 +113,7 @@ include_directories(${CMAKE_SOURCE_DIR}/core_videobase)
 include_directories(${CMAKE_SOURCE_DIR}/core_videoffmpeg)
 include_directories(${CMAKE_SOURCE_DIR}/core_videoopengl)
 include_directories(${CMAKE_SOURCE_DIR}/core_videosave)
-include_directories(${CMAKE_SOURCE_DIR}/core_webview)
+# include_directories(${CMAKE_SOURCE_DIR}/core_webview)
 include_directories(${CMAKE_SOURCE_DIR}/core_tts)
 
 

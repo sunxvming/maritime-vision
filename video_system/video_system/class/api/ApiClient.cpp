@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include "app/appconfig.h"
 #include "app/appdata.h"
+#include "dbquery.h"
 
 // ─── Singleton ────────────────────────────────────────────────────────────────
 
@@ -134,7 +135,10 @@ void ApiClient::getAllIpc(IpcListCB onSuccess, FailedCB onFailed)
 {
     // Response: { code:0, data: { list:[...], total:N } }
     get("/api/v1/ipc", [onSuccess](const QJsonObject &data) {
-        if (onSuccess) onSuccess(data.value("list").toArray());
+        if (onSuccess){
+             onSuccess(data.value("list").toArray());
+             DbQuery::updateIpcInfo(data.value("list").toArray());
+        }
     }, onFailed);
 }
 

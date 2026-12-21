@@ -1,108 +1,108 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+本文件为 Claude Code 在此代码仓库中工作时提供指导。
 
-## Commands
+## 命令
 
 ```bash
-# Run the service
+# 运行服务
 python main.py
 
-# Run a model smoke test (standalone scripts, not pytest)
+# 运行模型冒烟测试（独立脚本，非 pytest）
 python tests/test_phone.py
 python tests/test_fire_smoke.py
-python tests/test_ppe.py      # helmet / lifejacket / workwear
-# Each test accepts --image <path> --show flags; output images go to tests/output/
+python tests/test_ppe.py      # 头盔 / 救生衣 / 工作服
+# 每个测试接受 --image <path> --show 参数；输出图片保存到 tests/output/
 
-# Download / check model files
-python tools/download_models.py         # download all models to models/pt/
-python tools/download_models.py --list  # show download status
+# 下载 / 检查模型文件
+python tools/download_models.py         # 下载所有模型到 models/pt/
+python tools/download_models.py --list  # 显示下载状态
 
-# Install dependencies
+# 安装依赖
 pip install -r requirements.txt
-# Note: sophon.sail (BM1688 SDK) is NOT on PyPI; install separately on BM1688 hardware
+# 注意：sophon.sail（BM1688 SDK）不在 PyPI 上；需在 BM1688 硬件上单独安装
 ```
 
-Interactive API docs (running service): `http://127.0.0.1:9001/docs`
+交互式 API 文档（服务运行时）：`http://127.0.0.1:9001/docs`
 
-## Architecture
+## 架构
 
-### Process model
+### 进程模型
 
-The service runs as multiple OS processes:
+该服务以多个操作系统进程运行：
 
-- **Main process** (`main.py`): HTTP API (9001), Qt broadcast TCP (9002), internal relay TCP (9003), `ProcessManager` (spawns/monitors workers).
-- **Inference workers** (`core/worker/inference_worker.py`): one per enabled camera. Each owns its own RTSP decoder, inference models (for its assigned algorithms only), `ByteTracker`, `EventEngine`, and `AlarmManager`.
+- **主进程**（`main.py`）：HTTP API（9001）、Qt 广播 TCP（9002）、内部中继 TCP（9003）、`ProcessManager`（启动/监控工作进程）。
+- **推理工作进程**（`core/worker/inference_worker.py`）：每个启用的摄像头对应一个。每个工作进程拥有自己的 RTSP 解码器、推理模型（仅针对分配给它的算法）、`ByteTracker`、`EventEngine` 和 `AlarmManager`。
 
-Workers connect to the relay on port 9003 and send newline-delimited JSON messages (same format as port 9002). The main process forwards them verbatim to Qt clients.
+工作进程连接到 9003 端口的中继，并发送以换行分隔的 JSON 消息（格式与 9002 端口相同）。主进程将这些消息原样转发给 Qt 客户端。
 
-### Startup sequence (`main.py`)
+### 启动顺序（`main.py`）
 
-1. Load `config/config.yaml`, init logger
-2. Start `TCPServer` on port 9002 (Qt client broadcast)
-3. Init SQLite DB (`data/cameras.db`)
-4. Start `CameraManager` (loads camera list from DB, no decoders)
-5. Start `InternalTCPRelay` on port 9003 (must be ready before workers connect)
-6. Create `ProcessManager`; link it to `CameraManager`
-7. Start uvicorn (FastAPI, port 9001)
-8. `ProcessManager.start_all()` — spawns N worker processes (one per enabled `IpcInfo` row)
+1. 加载 `config/config.yaml`，初始化日志
+2. 在 9002 端口启动 `TCPServer`（Qt 客户端广播）
+3. 初始化 SQLite 数据库（`data/cameras.db`）
+4. 启动 `CameraManager`（从数据库加载摄像头列表，不启动解码器）
+5. 在 9003 端口启动 `InternalTCPRelay`（必须在工作进程连接之前就绪）
+6. 创建 `ProcessManager`；将其与 `CameraManager` 关联
+7. 启动 uvicorn（FastAPI，9001 端口）
+8. `ProcessManager.start_all()` — 启动 N 个工作进程（每个启用的 `IpcInfo` 行对应一个）
 
-### Per-frame processing (inside each `InferenceWorker`)
+### 逐帧处理（在每个 `InferenceWorker` 内部）
 
 ```
 VideoDecoder.get_latest_frame()
   → MultiModelInferenceManager.infer_for_algorithms(frame, camera's algo_ids)
-      [ThreadPoolExecutor — only this camera's models]
+      [ThreadPoolExecutor — 仅加载该摄像头的模型]
   → ByteTracker.update(detections, frame)
-  → send DetectionResult JSON → port 9003 → main → port 9002 → Qt client
-  → EventEngine.process_detections(...)   # sliding window suppression
-  → AlarmManager.create_alarm(...)        # cooldown, screenshot, DB persist
-  → send AlarmEvent JSON → port 9003 → main → port 9002 → Qt client
+  → 发送 DetectionResult JSON → 9003 端口 → 主进程 → 9002 端口 → Qt 客户端
+  → EventEngine.process_detections(...)   # 滑动窗口抑制
+  → AlarmManager.create_alarm(...)        # 冷却、截图、数据库持久化
+  → 发送 AlarmEvent JSON → 9003 端口 → 主进程 → 9002 端口 → Qt 客户端
 ```
 
-Camera status is broadcast by each worker every 5 s via port 9003.
+摄像头状态由每个工作进程每 5 秒通过 9003 端口广播一次。
 
-### Dynamic camera management (API-driven)
+### 动态摄像头管理（API 驱动）
 
-`CameraManager` CRUD methods propagate to `ProcessManager`:
-- `add_camera()` → `spawn_worker(ipc_id)` if enabled
-- `update_camera()` → `restart_worker(ipc_id)` if enabled (any config change); `stop_worker(ipc_id)` if disabled
-- `remove_camera()` → `stop_worker(ipc_id)` + DB delete
+`CameraManager` 的 CRUD 方法会传播到 `ProcessManager`：
+- `add_camera()` → 如果启用则 `spawn_worker(ipc_id)`
+- `update_camera()` → 如果启用则 `restart_worker(ipc_id)`（任何配置变更）；如果禁用则 `stop_worker(ipc_id)`
+- `remove_camera()` → `stop_worker(ipc_id)` + 数据库删除
 
-Worker processes that die unexpectedly are restarted by `ProcessManager._monitor_loop()` every 10 s.
+意外死亡的工作进程由 `ProcessManager._monitor_loop()` 每 10 秒重启一次。
 
-### Key new files
+### 关键新文件
 
-| File | Role |
+| 文件 | 作用 |
 |---|---|
-| `core/worker/inference_worker.py` | Child-process class + `run_inference_worker` entry point |
-| `core/process_manager.py` | Spawn/monitor/restart worker processes |
-| `core/tcp/internal_relay.py` | `InternalTCPRelay` — port 9003 listener, forwards to `TCPServer` |
+| `core/worker/inference_worker.py` | 子进程类 + `run_inference_worker` 入口点 |
+| `core/process_manager.py` | 启动/监控/重启工作进程 |
+| `core/tcp/internal_relay.py` | `InternalTCPRelay` — 9003 端口监听器，转发到 `TCPServer` |
 
-### Configuration
+### 配置
 
-`config/config.yaml` controls runtime behavior. Key sections:
+`config/config.yaml` 控制运行时行为。关键部分：
 
-- `tcp.port` / `tcp.internal_port` (9003) / `tcp.internal_connect_host` (127.0.0.1)
-- `decoder.backend`: `opencv` (one `VideoDecoder` per worker process) or `sophon` (one `SophonVideoDecoder` per worker process, requires BM1688 hardware with SAIL SDK installed)
-- `inference.backend`: `pytorch` or `sophon`; `inference.device`: `cpu` or `cuda`
-- `inference.imgsz`: model input size (default `320`)
-- `inference.inference_timeout`: per-model timeout in ms (default `80.0`)
-- `api.port` / `api.workers` (must be 1 — more workers would fork the ProcessManager)
+- `tcp.port` / `tcp.internal_port`（9003）/ `tcp.internal_connect_host`（127.0.0.1）
+- `decoder.backend`：`opencv`（每个工作进程一个 `VideoDecoder`）或 `sophon`（每个工作进程一个 `SophonVideoDecoder`，需要安装了 SAIL SDK 的 BM1688 硬件）
+- `inference.backend`：`pytorch` 或 `sophon`；`inference.device`：`cpu` 或 `cuda`
+- `inference.imgsz`：模型输入尺寸（默认 `320`）
+- `inference.inference_timeout`：单模型超时时间，单位毫秒（默认 `80.0`）
+- `api.port` / `api.workers`（必须为 1 — 更多 worker 会 fork ProcessManager）
 
-Algorithm-level config (confidence, label map, cooldown, window/threshold) lives in the `algorithms` SQLite table. Changing it requires restarting the affected worker(s) via the update-camera API (or a full service restart).
+算法级配置（置信度、标签映射、冷却时间、窗口/阈值）位于 `algorithms` SQLite 表中。修改后需要通过更新摄像头 API 重启受影响的工作进程（或完整重启服务）。
 
-### Adding a new detection model
+### 添加新的检测模型
 
-1. Add a `.pt` file to `models/pt/`
-2. Insert a row into the `algorithms` table with `model_path`, `confidence_threshold`, `label_map` (JSON), `alarm_type`, `alarm_window`, `alarm_threshold`, `alarm_cooldown`
-3. Assign the algorithm to cameras via `PUT /api/v1/ipc/{id}` (`algorithm_ids` field, comma-separated IDs)
-4. The camera's worker process restarts automatically and loads the new model
+1. 将 `.pt` 文件放入 `models/pt/`
+2. 向 `algorithms` 表插入一行，包含 `model_path`、`confidence_threshold`、`label_map`（JSON）、`alarm_type`、`alarm_window`、`alarm_threshold`、`alarm_cooldown`
+3. 通过 `PUT /api/v1/ipc/{id}` 将算法分配给摄像头（`algorithm_ids` 字段，逗号分隔的 ID）
+4. 该摄像头的工作进程会自动重启并加载新模型
 
-### Internal message protocol (port 9003)
+### 内部消息协议（9003 端口）
 
-Workers reuse `DetectionResult.to_dict()`, `AlarmEvent.to_dict()`, and `CameraStatus.to_dict()` — identical to what the Qt client receives on port 9002. The relay just forwards lines without parsing logic.
+工作进程复用 `DetectionResult.to_dict()`、`AlarmEvent.to_dict()` 和 `CameraStatus.to_dict()` — 与 Qt 客户端在 9002 端口收到的内容完全相同。中继只是逐行转发，不做解析逻辑。
 
-### Database
+### 数据库
 
-SQLite at `data/cameras.db` with four tables: `IpcInfo`, `algorithms`, `alarm_events`, `alarm_scene`. Schema auto-migrates on startup. Each process (main + every worker) holds its own SQLAlchemy connection pool. Camera RTSP credentials are Fernet-encrypted using `CAMERA_ENCRYPTION_KEY` from `.env`.
+SQLite 位于 `data/cameras.db`，包含四张表：`IpcInfo`、`algorithms`、`alarm_events`、`alarm_scene`。启动时自动迁移 schema。每个进程（主进程 + 每个工作进程）持有自己的 SQLAlchemy 连接池。摄像头 RTSP 凭据使用 `.env` 中的 `CAMERA_ENCRYPTION_KEY` 通过 Fernet 加密。

@@ -487,7 +487,6 @@ void frmConfigIpc::on_btnSave_clicked()
 
     if (state->total == 0) {
         loadDataFromApi();
-        DbQuery::loadIpcInfo();
         AppEvent::Instance()->slot_saveIpcInfo(true);
         return;
     }
@@ -563,7 +562,6 @@ void frmConfigIpc::onAllSavesCompleted(bool hasError)
         QUIHelper::showMessageBoxError("保存信息失败, 请检查服务器连接!");
 
     loadDataFromApi();
-    DbQuery::loadIpcInfo();
     AppEvent::Instance()->slot_saveIpcInfo(true);
 }
 
@@ -616,7 +614,6 @@ void frmConfigIpc::on_btnClear_clicked()
     if (!ids.isEmpty())
         DbQuery::deleteIpcInfos(ids.join(","));
 
-    DbQuery::loadIpcInfo();
     loadDataFromApi();
     DeviceHelper::initDeviceTree();
     DeviceHelper::initVideoIcon();
