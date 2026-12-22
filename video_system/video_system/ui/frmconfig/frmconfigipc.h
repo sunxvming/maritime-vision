@@ -7,6 +7,7 @@
 #include <memory>
 
 class DbDelegate;
+class QTimer;
 
 namespace Ui {
 class frmConfigIpc;
@@ -22,6 +23,7 @@ public:
 
 protected:
     void showEvent(QShowEvent *);
+    void hideEvent(QHideEvent *);
 
 private:
     Ui::frmConfigIpc *ui;
@@ -39,6 +41,10 @@ private:
     QMap<int, QString> m_sceneMap;  // scene_id -> scene_name
     int m_requestSeq = 0;
 
+    // 识别算法子进程状态定时刷新
+    QTimer *m_procRefreshTimer = nullptr;
+    bool m_procRefreshing = false;
+
     // 加载数据
     void loadDataFromApi();
     void clearList();
@@ -54,6 +60,9 @@ private:
     void startProcess(int ipcId);
     void stopProcess(int ipcId);
     void restartProcess(int ipcId);
+    void refreshProcessStatus();
+    void applyProcessStatusList(const QJsonArray &list);
+    void updateProcessRow(int row, const QJsonObject &obj);
 
 private slots:
     // 初始化界面数据

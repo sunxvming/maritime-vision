@@ -15,7 +15,11 @@
 #include <QHBoxLayout>
 #include <QColor>
 #include <QBrush>
+#include <QTimer>
 #include <memory>
+
+// 识别算法子进程状态定时刷新间隔（毫秒）
+static const int PROC_REFRESH_INTERVAL_MS = 1000;
 
 // Column indices
 static const int COL_ID          = 0;
@@ -103,6 +107,19 @@ void frmConfigIpc::showEvent(QShowEvent *event)
 {
     QWidget::showEvent(event);
     loadDataFromApi();
+    // 打开摄像头列表页面时启动定时刷新
+    if (m_procRefreshTimer) {
+        m_procRefreshTimer->start(PROC_REFRESH_INTERVAL_MS);
+    }
+}
+
+void frmConfigIpc::hideEvent(QHideEvent *event)
+{
+    // 离开摄像头列表页面时停止定时刷新，避免无谓的后端请求
+    if (m_procRefreshTimer) {
+        m_procRefreshTimer->stop();
+    }
+    QWidget::hideEvent(event);
 }
 
 void frmConfigIpc::initForm()
@@ -181,6 +198,11 @@ void frmConfigIpc::initData()
     d_ckbox_ipcEnable->setDelegateType("QCheckBox");
     d_ckbox_ipcEnable->setCheckBoxText("启用", "禁用");
     ui->tableView->setItemDelegateForColumn(COL_ENABLE, d_ckbox_ipcEnable);
+
+    // 定时刷新识别算法子进程状态
+    m_procRefreshTimer = new QTimer(this);
+    m_procRefreshTimer->setInterval(PROC_REFRESH_INTERVAL_MS);
+    connect(m_procRefreshTimer, &QTimer::timeout, this, &frmConfigIpc::refreshProcessStatus);
 }
 
 void frmConfigIpc::nvrNameChanged()
@@ -334,6 +356,8 @@ void frmConfigIpc::onIpcDataLoaded(const QJsonArray &list)
 
         QPushButton *btnStart = new QPushButton("启动");
         QPushButton *btnStop = new QPushButton("停止");
+        btnStart->setObjectName("rowBtnProcStart");
+        btnStop->setObjectName("rowBtnProcStop");
         btnStart->setMinimumWidth(48);
         btnStop->setMinimumWidth(48);
 
@@ -911,6 +935,96 @@ void frmConfigIpc::on_btnProcRestart_clicked()
 void frmConfigIpc::on_btnProcRefresh_clicked()
 {
     loadDataFromApi();
+}
+
+void frmConfigIpc::refreshProcessStatus()
+{
+    // 页面不可见或上一次请求尚未返回时不发起请求
+    if (!isVisible() || m_procRefreshing) return;
+
+    m_procRefreshing = true;
+    ApiClient::instance()->getAllProcessStatus(
+        [this](const QJsonArray &list) {
+            m_procRefreshing = false;
+            applyProcessStatusList(list);
+        },
+        [this](const QString &err) {
+            m_procRefreshing = false;
+            // 定时刷新失败不弹窗提示，避免干扰操作
+            qDebug() << TIMEMS << "refreshProcessStatus error:" << err;
+        }
+    );
+}
+
+void frmConfigIpc::applyProcessStatusList(const QJsonArray &list)
+{
+    QMap<int, QJsonObject> statusMap;
+    int runningCount = 0;
+    int stoppedCount = 0;
+    int crashedCount = 0;
+
+    for (const QJsonValue &val : list) {
+        QJsonObject raw = val.toObject();
+        int ipcId = raw.value("ipc_id").toInt();
+
+        // /api/v1/processes 返回的是原始 status 字段，转换为列表使用的 process_* 字段
+        QJsonObject obj;
+        obj["process_status"] = raw.value("status").toString("stopped");
+        obj["process_alive"] = raw.value("alive").toBool(false);
+        obj["process_pid"] = raw.value("pid").isNull() ? QJsonValue() : raw.value("pid");
+        obj["process_exit_code"] = raw.value("exit_code").isNull() ? QJsonValue() : raw.value("exit_code");
+        obj["process_crash_count"] = raw.value("crash_count").toInt(0);
+        obj["process_desired_running"] = raw.value("desired_running").toBool(false);
+        obj["process_started_at"] = raw.value("started_at").toString();
+        obj["process_stopped_at"] = raw.value("stopped_at").toString();
+        obj["process_last_crash_time"] = raw.value("last_crash_time").toString();
+        obj["process_last_error"] = raw.value("last_error").toString();
+
+        statusMap.insert(ipcId, obj);
+
+        QString status = obj.value("process_status").toString("stopped");
+        if (status == "running") runningCount++;
+        else if (status == "crashed") crashedCount++;
+        else stoppedCount++;
+    }
+
+    for (int row = 0; row < model->rowCount(); ++row) {
+        // 跳过未保存的新增行
+        if (model->item(row, COL_ID)->data(Qt::UserRole).toBool()) continue;
+        int ipcId = model->item(row, COL_ID)->text().toInt();
+        if (!statusMap.contains(ipcId)) continue;
+        updateProcessRow(row, statusMap.value(ipcId));
+    }
+
+    ui->labProcSummary->setText(QString("运行中 %1  |  已停止 %2  |  异常 %3")
+                                .arg(runningCount).arg(stoppedCount).arg(crashedCount));
+}
+
+void frmConfigIpc::updateProcessRow(int row, const QJsonObject &obj)
+{
+    QString procStatus = obj.value("process_status").toString("stopped");
+
+    QStandardItem *statusItem = model->item(row, COL_PROC_STATUS);
+    if (statusItem) {
+        QColor color;
+        QString tip;
+        QString text = formatProcessStatus(obj, color, tip);
+        statusItem->setText(text);
+        statusItem->setForeground(QBrush(color));
+        statusItem->setToolTip(tip);
+        statusItem->setData(procStatus, Qt::UserRole);
+        statusItem->setData(obj.value("process_desired_running").toBool(false), Qt::UserRole + 1);
+    }
+
+    QWidget *procWidget = ui->tableView->indexWidget(model->index(row, COL_PROC_OP));
+    if (procWidget) {
+        QPushButton *btnStart = procWidget->findChild<QPushButton *>("rowBtnProcStart");
+        QPushButton *btnStop = procWidget->findChild<QPushButton *>("rowBtnProcStop");
+        bool isRunning = (procStatus == "running");
+        bool desiredRunning = obj.value("process_desired_running").toBool(false);
+        if (btnStart) btnStart->setEnabled(!isRunning);
+        if (btnStop) btnStop->setEnabled(isRunning || desiredRunning);
+    }
 }
 
 
