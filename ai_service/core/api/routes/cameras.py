@@ -22,6 +22,21 @@ def _ipc_to_dict(ipc: IpcInfo, camera_manager) -> dict:
     d = ipc.to_dict()
     d["online"] = status_info.online if status_info else False
     d["fps"] = round(status_info.fps, 2) if status_info else 0.0
+
+    # Inference worker process status
+    worker = camera_manager.get_worker_status(ipc.ipc_id) if ipc.ipc_id is not None else None
+    worker = worker or {}
+    d["process_status"] = worker.get("status", "stopped")
+    d["process_alive"] = worker.get("alive", False)
+    d["process_pid"] = worker.get("pid")
+    d["process_exit_code"] = worker.get("exit_code")
+    d["process_crash_count"] = worker.get("crash_count", 0)
+    d["process_desired_running"] = worker.get("desired_running", False)
+    d["process_started_at"] = worker.get("started_at")
+    d["process_stopped_at"] = worker.get("stopped_at")
+    d["process_last_crash_time"] = worker.get("last_crash_time")
+    d["process_last_error"] = worker.get("last_error")
+
     d.pop("user_pwd", None)  # Mask password
     return d
 

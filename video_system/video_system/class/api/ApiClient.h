@@ -48,6 +48,13 @@ public:
     void deleteIpc(int ipcId, SuccessCB onSuccess, FailedCB onFailed);
     void updateIpcPosition(int ipcId, const QJsonObject &data, SuccessCB onSuccess, FailedCB onFailed);
 
+    // 识别算法子进程管理  ─── path prefix: /api/v1/ipc/{id}/process, /api/v1/processes
+    void getAllProcessStatus(IpcListCB onSuccess, FailedCB onFailed);
+    void getProcessStatus(int ipcId, SuccessCB onSuccess, FailedCB onFailed);
+    void startProcess(int ipcId, SuccessCB onSuccess, FailedCB onFailed);
+    void stopProcess(int ipcId, SuccessCB onSuccess, FailedCB onFailed);
+    void restartProcess(int ipcId, SuccessCB onSuccess, FailedCB onFailed);
+
     void filter_coefficients(double low, double high, double samprate, int order,
                              SuccessCB onSuccess, FailedCB onFailed);
 

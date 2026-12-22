@@ -13,29 +13,78 @@
 #include <QStandardItem>
 #include <QPushButton>
 #include <QHBoxLayout>
+#include <QColor>
+#include <QBrush>
 #include <memory>
 
 // Column indices
-static const int COL_ID      = 0;
-static const int COL_NAME    = 1;
-static const int COL_NVR     = 2;
-static const int COL_TYPE    = 3;
-static const int COL_ONVIF   = 4;
-static const int COL_PROFILE = 5;
-static const int COL_SOURCE  = 6;
-static const int COL_RTSP    = 7;
-static const int COL_RTSPSUB = 8;
-static const int COL_POS     = 9;
-static const int COL_IMAGE   = 10;
-static const int COL_X       = 11;
-static const int COL_Y       = 12;
-static const int COL_USER    = 13;
-static const int COL_PWD     = 14;
-static const int COL_ENABLE  = 15;
-static const int COL_SCENE   = 16;
-static const int COL_ALGO    = 17;
-static const int COL_MARK    = 18;
-static const int COL_COUNT   = 19;
+static const int COL_ID          = 0;
+static const int COL_NAME        = 1;
+static const int COL_NVR         = 2;
+static const int COL_TYPE        = 3;
+static const int COL_ONVIF       = 4;
+static const int COL_PROFILE     = 5;
+static const int COL_SOURCE      = 6;
+static const int COL_RTSP        = 7;
+static const int COL_RTSPSUB     = 8;
+static const int COL_POS         = 9;
+static const int COL_IMAGE       = 10;
+static const int COL_X           = 11;
+static const int COL_Y           = 12;
+static const int COL_USER        = 13;
+static const int COL_PWD         = 14;
+static const int COL_ENABLE      = 15;
+static const int COL_SCENE       = 16;
+static const int COL_ALGO        = 17;
+static const int COL_PROC_STATUS = 18;
+static const int COL_PROC_OP     = 19;
+static const int COL_MARK        = 20;
+static const int COL_COUNT       = 21;
+
+// 识别算法子进程状态文本/颜色/提示信息
+static QString formatProcessStatus(const QJsonObject &obj, QColor &color, QString &tip)
+{
+    QString status = obj.value("process_status").toString("stopped");
+    int pid = obj.value("process_pid").toInt(0);
+    int crashCount = obj.value("process_crash_count").toInt(0);
+    QJsonValue exitVal = obj.value("process_exit_code");
+
+    if (status == "running") {
+        color = QColor(0, 150, 0);
+        QString text = pid > 0 ? QString("运行中 (PID %1)").arg(pid) : QString("运行中");
+        if (crashCount > 0) text += QString(" 重启%1次").arg(crashCount);
+
+        tip = "状态: 运行中";
+        if (pid > 0) tip += QString("\nPID: %1").arg(pid);
+        QString startedAt = obj.value("process_started_at").toString();
+        if (!startedAt.isEmpty()) tip += QString("\n启动时间: %1").arg(startedAt);
+        if (crashCount > 0) tip += QString("\n异常重启次数: %1").arg(crashCount);
+        QString lastCrash = obj.value("process_last_crash_time").toString();
+        if (!lastCrash.isEmpty()) tip += QString("\n最近崩溃时间: %1").arg(lastCrash);
+        return text;
+    }
+
+    if (status == "crashed") {
+        color = QColor(210, 0, 0);
+        QString code = exitVal.isDouble() ? QString::number(exitVal.toInt()) : QString("-");
+        QString text = QString("已挂掉 (退出码 %1)").arg(code);
+
+        tip = "状态: 异常退出（等待自动重启）";
+        tip += QString("\n退出码: %1").arg(code);
+        if (crashCount > 0) tip += QString("\n累计崩溃次数: %1").arg(crashCount);
+        QString lastCrash = obj.value("process_last_crash_time").toString();
+        if (!lastCrash.isEmpty()) tip += QString("\n崩溃时间: %1").arg(lastCrash);
+        QString lastError = obj.value("process_last_error").toString();
+        if (!lastError.isEmpty()) tip += QString("\n错误: %1").arg(lastError);
+        return text;
+    }
+
+    color = QColor(128, 128, 128);
+    tip = "状态: 已停止";
+    QString stoppedAt = obj.value("process_stopped_at").toString();
+    if (!stoppedAt.isEmpty()) tip += QString("\n停止时间: %1").arg(stoppedAt);
+    return "已停止";
+}
 
 frmConfigIpc::frmConfigIpc(QWidget *parent) : QWidget(parent), ui(new Ui::frmConfigIpc)
 {
@@ -86,9 +135,10 @@ void frmConfigIpc::initData()
 
     columnNames << "编号" << "名称" << "录像机" << "厂家" << "设备地址" << "配置文件" << "视频文件"
                 << "主码流地址" << "子码流地址" << "经纬度" << "地图"
-                << "X坐标" << "Y坐标" << "用户姓名" << "用户密码" << "启用" << "场景" << "算法配置" << "备注";
+                << "X坐标" << "Y坐标" << "用户姓名" << "用户密码" << "启用" << "场景" << "算法配置"
+                << "进程状态" << "进程操作" << "备注";
     columnWidths << 40 << 90 << 90 << 80 << 250 << 100 << 100 << 130 << 130
-                 << 150 << 90 << 45 << 45 << 80 << 80 << 40 << 100 << 110 << 60;
+                 << 150 << 90 << 45 << 45 << 80 << 80 << 40 << 100 << 110 << 150 << 130 << 60;
 
     int size = columnNames.size();
     if (QUIHelper::deskWidth() >= 1920) {
@@ -196,6 +246,11 @@ void frmConfigIpc::loadIpcList(int seq)
 void frmConfigIpc::onIpcDataLoaded(const QJsonArray &list)
 {
     model->setRowCount(0);
+
+    int runningCount = 0;
+    int stoppedCount = 0;
+    int crashedCount = 0;
+
     for (const QJsonValue &val : list) {
         QJsonObject obj = val.toObject();
         int row = model->rowCount();
@@ -231,6 +286,26 @@ void frmConfigIpc::onIpcDataLoaded(const QJsonArray &list)
         algoItem->setData(obj["algorithm_ids"].toString(), Qt::UserRole);
         items << algoItem;
 
+        // 识别算法子进程状态
+        QString procStatus = obj.value("process_status").toString("stopped");
+        if (procStatus == "running") runningCount++;
+        else if (procStatus == "crashed") crashedCount++;
+        else stoppedCount++;
+
+        QColor statusColor;
+        QString statusTip;
+        QString statusText = formatProcessStatus(obj, statusColor, statusTip);
+        auto *procStatusItem = new QStandardItem(statusText);
+        procStatusItem->setForeground(QBrush(statusColor));
+        procStatusItem->setToolTip(statusTip);
+        procStatusItem->setData(procStatus, Qt::UserRole);
+        procStatusItem->setEditable(false);
+        items << procStatusItem;
+
+        auto *procOpItem = new QStandardItem("");
+        procOpItem->setEditable(false);
+        items << procOpItem;
+
         items << new QStandardItem(obj["ipc_mark"].toString());
         model->appendRow(items);
 
@@ -250,7 +325,39 @@ void frmConfigIpc::onIpcDataLoaded(const QJsonArray &list)
         connect(btnConfig, &QPushButton::clicked, this, [this, capturedRow]() {
             onAlgorithmConfigClicked(capturedRow);
         });
+
+        // 每个摄像机的子进程操作按钮
+        QWidget *procWidget = new QWidget;
+        QHBoxLayout *procLayout = new QHBoxLayout(procWidget);
+        procLayout->setContentsMargins(4, 2, 4, 2);
+        procLayout->setSpacing(6);
+
+        QPushButton *btnStart = new QPushButton("启动");
+        QPushButton *btnStop = new QPushButton("停止");
+        btnStart->setMinimumWidth(48);
+        btnStop->setMinimumWidth(48);
+
+        bool isRunning = (procStatus == "running");
+        bool desiredRunning = obj.value("process_desired_running").toBool(false);
+        btnStart->setEnabled(!isRunning);
+        btnStop->setEnabled(isRunning || desiredRunning);
+
+        procLayout->addWidget(btnStart);
+        procLayout->addWidget(btnStop);
+        procLayout->addStretch();
+        ui->tableView->setIndexWidget(model->index(row, COL_PROC_OP), procWidget);
+
+        int ipcId = obj["ipc_id"].toInt();
+        connect(btnStart, &QPushButton::clicked, this, [this, ipcId]() {
+            startProcess(ipcId);
+        });
+        connect(btnStop, &QPushButton::clicked, this, [this, ipcId]() {
+            stopProcess(ipcId);
+        });
     }
+
+    ui->labProcSummary->setText(QString("运行中 %1  |  已停止 %2  |  异常 %3")
+                                .arg(runningCount).arg(stoppedCount).arg(crashedCount));
 }
 
 void frmConfigIpc::loadDataFromApi()
@@ -264,6 +371,7 @@ void frmConfigIpc::clearList()
 {
     model->setRowCount(0);
     m_sceneMap.clear();
+    ui->labProcSummary->setText("");
 }
 
 void frmConfigIpc::refreshTable()
@@ -384,6 +492,13 @@ void frmConfigIpc::addDevice(const QStringList &deviceInfo)
     items << new QStandardItem(ipcEnable);
     items << new QStandardItem("未设置");
     items << new QStandardItem("");
+    auto *procStatusItem = new QStandardItem("未保存");
+    procStatusItem->setForeground(QBrush(QColor(128, 128, 128)));
+    procStatusItem->setEditable(false);
+    items << procStatusItem;
+    auto *procOpItem = new QStandardItem("—");
+    procOpItem->setEditable(false);
+    items << procOpItem;
     items << new QStandardItem("");
     model->appendRow(items);
 }
@@ -687,6 +802,115 @@ void frmConfigIpc::onAlgorithmConfigClicked(int row)
             }
         );
     }
+}
+
+int frmConfigIpc::currentSelectedIpcId()
+{
+    int row = ui->tableView->currentIndex().row();
+    if (row < 0 || row >= model->rowCount()) return -1;
+    return model->item(row, COL_ID)->text().toInt();
+}
+
+void frmConfigIpc::startProcess(int ipcId)
+{
+    if (ipcId <= 0) {
+        QUIHelper::showMessageBoxError("请先选择已保存的摄像机!");
+        return;
+    }
+
+    ApiClient::instance()->startProcess(ipcId,
+        [this](const QJsonObject &) {
+            QUIHelper::showMessageBoxInfo("启动识别子进程成功！", 1);
+            loadDataFromApi();
+        },
+        [ipcId](const QString &err) {
+            qDebug() << TIMEMS << "startProcess error:" << ipcId << err;
+            QUIHelper::showMessageBoxError(QString("启动识别子进程失败: %1").arg(err));
+        }
+    );
+}
+
+void frmConfigIpc::stopProcess(int ipcId)
+{
+    if (ipcId <= 0) {
+        QUIHelper::showMessageBoxError("请先选择已保存的摄像机!");
+        return;
+    }
+
+    if (QUIHelper::showMessageBoxQuestion("确定要停止该摄像机的识别算法子进程吗?") != QMessageBox::Yes)
+        return;
+
+    ApiClient::instance()->stopProcess(ipcId,
+        [this](const QJsonObject &) {
+            QUIHelper::showMessageBoxInfo("停止识别子进程成功！", 1);
+            loadDataFromApi();
+        },
+        [ipcId](const QString &err) {
+            qDebug() << TIMEMS << "stopProcess error:" << ipcId << err;
+            QUIHelper::showMessageBoxError(QString("停止识别子进程失败: %1").arg(err));
+        }
+    );
+}
+
+void frmConfigIpc::restartProcess(int ipcId)
+{
+    if (ipcId <= 0) {
+        QUIHelper::showMessageBoxError("请先选择已保存的摄像机!");
+        return;
+    }
+
+    if (QUIHelper::showMessageBoxQuestion("确定要重启该摄像机的识别算法子进程吗?") != QMessageBox::Yes)
+        return;
+
+    ApiClient::instance()->restartProcess(ipcId,
+        [this](const QJsonObject &) {
+            QUIHelper::showMessageBoxInfo("重启识别子进程成功！", 1);
+            loadDataFromApi();
+        },
+        [ipcId](const QString &err) {
+            qDebug() << TIMEMS << "restartProcess error:" << ipcId << err;
+            QUIHelper::showMessageBoxError(QString("重启识别子进程失败: %1").arg(err));
+        }
+    );
+}
+
+void frmConfigIpc::on_btnProcStart_clicked()
+{
+    int ipcId = currentSelectedIpcId();
+    if (ipcId < 0) {
+        QUIHelper::showMessageBoxError("请先选择摄像机!");
+        return;
+    }
+    if (ipcId == 0) {
+        QUIHelper::showMessageBoxError("该摄像机尚未保存，请先保存后再启动识别子进程!");
+        return;
+    }
+    startProcess(ipcId);
+}
+
+void frmConfigIpc::on_btnProcStop_clicked()
+{
+    int ipcId = currentSelectedIpcId();
+    if (ipcId <= 0) {
+        QUIHelper::showMessageBoxError("请先选择已保存的摄像机!");
+        return;
+    }
+    stopProcess(ipcId);
+}
+
+void frmConfigIpc::on_btnProcRestart_clicked()
+{
+    int ipcId = currentSelectedIpcId();
+    if (ipcId <= 0) {
+        QUIHelper::showMessageBoxError("请先选择已保存的摄像机!");
+        return;
+    }
+    restartProcess(ipcId);
+}
+
+void frmConfigIpc::on_btnProcRefresh_clicked()
+{
+    loadDataFromApi();
 }
 
 

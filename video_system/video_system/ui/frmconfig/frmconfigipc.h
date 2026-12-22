@@ -49,6 +49,12 @@ private:
     void onIpcDataLoaded(const QJsonArray &list);
     void onAllSavesCompleted(bool hasError);
 
+    // 识别算法子进程管理
+    int currentSelectedIpcId();
+    void startProcess(int ipcId);
+    void stopProcess(int ipcId);
+    void restartProcess(int ipcId);
+
 private slots:
     // 初始化界面数据
     void initForm();
@@ -85,6 +91,11 @@ private slots:
     void on_btnSearch_clicked();
 
     void onAlgorithmConfigClicked(int row);
+
+    void on_btnProcStart_clicked();
+    void on_btnProcStop_clicked();
+    void on_btnProcRestart_clicked();
+    void on_btnProcRefresh_clicked();
 };
 
 #endif // FRMCONFIGIPC_H

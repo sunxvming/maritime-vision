@@ -3,7 +3,10 @@ FastAPI API module.
 """
 
 from .app import create_app
-from .dependencies import set_camera_manager, get_camera_manager
+from .dependencies import (
+    set_camera_manager, get_camera_manager,
+    set_process_manager, get_process_manager,
+)
 from .schemas import (
     IpcInfoCreate,
     IpcInfoUpdate,
@@ -15,6 +18,8 @@ __all__ = [
     "create_app",
     "set_camera_manager",
     "get_camera_manager",
+    "set_process_manager",
+    "get_process_manager",
     "IpcInfoCreate",
     "IpcInfoUpdate",
     "IpcInfoResponse",

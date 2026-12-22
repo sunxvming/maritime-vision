@@ -23,7 +23,7 @@ from core.database import (
     init_database,
     CameraRepository
 )
-from core.api import create_app, set_camera_manager
+from core.api import create_app, set_camera_manager, set_process_manager
 from core.process_manager import ProcessManager
 from core.tcp import InternalTCPRelay
 
@@ -158,6 +158,7 @@ async def main() -> None:
     cors_origins = api_config.get("cors_origins", ["http://localhost", "http://127.0.0.1"])
     app = create_app(cors_origins)
     set_camera_manager(service.camera_manager)
+    set_process_manager(service.process_manager)
 
     uvicorn_config = uvicorn.Config(
         app,

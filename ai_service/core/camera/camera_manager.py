@@ -136,3 +136,9 @@ class CameraManager:
         if self._process_manager is None:
             return []
         return [str(ipc_id) for ipc_id in self._process_manager.get_alive_workers()]
+
+    def get_worker_status(self, ipc_id: int) -> Optional[dict]:
+        """Return the runtime status of the camera's inference worker process."""
+        if self._process_manager is None:
+            return None
+        return self._process_manager.get_worker_status(ipc_id)

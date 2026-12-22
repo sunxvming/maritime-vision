@@ -169,6 +169,38 @@ void ApiClient::updateIpcPosition(int ipcId, const QJsonObject &data, SuccessCB 
     put(QString("/api/v1/ipc/%1/position").arg(ipcId), data, onSuccess, onFailed);
 }
 
+// ─── 识别算法子进程管理 ────────────────────────────────────────────────────────
+
+void ApiClient::getAllProcessStatus(IpcListCB onSuccess, FailedCB onFailed)
+{
+    get("/api/v1/processes", [onSuccess](const QJsonObject &data) {
+        QJsonArray list = data.value("list").toArray();
+        if (onSuccess) {
+            onSuccess(list);
+        }
+    }, onFailed);
+}
+
+void ApiClient::getProcessStatus(int ipcId, SuccessCB onSuccess, FailedCB onFailed)
+{
+    get(QString("/api/v1/ipc/%1/process").arg(ipcId), onSuccess, onFailed);
+}
+
+void ApiClient::startProcess(int ipcId, SuccessCB onSuccess, FailedCB onFailed)
+{
+    post(QString("/api/v1/ipc/%1/process/start").arg(ipcId), QJsonObject(), onSuccess, onFailed);
+}
+
+void ApiClient::stopProcess(int ipcId, SuccessCB onSuccess, FailedCB onFailed)
+{
+    post(QString("/api/v1/ipc/%1/process/stop").arg(ipcId), QJsonObject(), onSuccess, onFailed);
+}
+
+void ApiClient::restartProcess(int ipcId, SuccessCB onSuccess, FailedCB onFailed)
+{
+    post(QString("/api/v1/ipc/%1/process/restart").arg(ipcId), QJsonObject(), onSuccess, onFailed);
+}
+
 // ─── Other API calls ──────────────────────────────────────────────────────────
 
 void ApiClient::filter_coefficients(double low, double high, double samprate, int order,

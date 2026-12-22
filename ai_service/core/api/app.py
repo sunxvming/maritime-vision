@@ -9,7 +9,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .routes import cameras_router, health_router, algorithms_router, alarm_events_router, scenes_router
+from .routes import (
+    cameras_router, health_router, algorithms_router,
+    alarm_events_router, scenes_router, processes_router,
+)
 
 
 def create_app(cors_origins: Optional[List[str]] = None) -> FastAPI:
@@ -53,5 +56,6 @@ def create_app(cors_origins: Optional[List[str]] = None) -> FastAPI:
     app.include_router(algorithms_router, prefix="/api/v1")
     app.include_router(alarm_events_router, prefix="/api/v1")
     app.include_router(scenes_router, prefix="/api/v1")
+    app.include_router(processes_router, prefix="/api/v1")
 
     return app

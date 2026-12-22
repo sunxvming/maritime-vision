@@ -138,6 +138,75 @@
     </widget>
    </item>
    <item>
+    <widget class="QWidget" name="widgetProc" native="true">
+     <layout class="QHBoxLayout" name="horizontalLayoutProc">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="labProcTitle">
+        <property name="text">
+         <string>识别算法子进程：</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnProcStart">
+        <property name="text">
+         <string>启动进程</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnProcStop">
+        <property name="text">
+         <string>停止进程</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnProcRestart">
+        <property name="text">
+         <string>重启进程</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btnProcRefresh">
+        <property name="text">
+         <string>刷新状态</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="labProcSummary">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="text">
+         <string/>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignRight|Qt::AlignVCenter</set>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QTableView" name="tableView">
      <property name="sizePolicy">
       <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
@@ -185,6 +254,10 @@
   <tabstop>btnXls</tabstop>
   <tabstop>btnPlus</tabstop>
   <tabstop>btnSearch</tabstop>
+  <tabstop>btnProcStart</tabstop>
+  <tabstop>btnProcStop</tabstop>
+  <tabstop>btnProcRestart</tabstop>
+  <tabstop>btnProcRefresh</tabstop>
   <tabstop>tableView</tabstop>
  </tabstops>
  <resources/>
