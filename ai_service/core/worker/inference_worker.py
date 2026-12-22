@@ -8,6 +8,8 @@ process via a TCP connection to the internal relay on port 9003.
 
 import asyncio
 import json
+import multiprocessing
+import os
 import sys
 import time
 from pathlib import Path
@@ -70,6 +72,7 @@ class InferenceWorker:
 
     STATUS_INTERVAL = 5.0   # seconds between camera-status broadcasts
     RELAY_RETRY_INTERVAL = 3.0  # seconds between relay reconnection attempts
+    PARENT_CHECK_INTERVAL = 1.0  # seconds between parent-process liveness checks
 
     def __init__(
         self,
@@ -82,6 +85,7 @@ class InferenceWorker:
         self._config_path = config_path
         self._relay_host = relay_host
         self._relay_port = relay_port
+        self._parent_process = multiprocessing.parent_process()
 
         self.config = None
         self.logger = None
@@ -113,12 +117,28 @@ class InferenceWorker:
 
         self._running = True
         self.logger.info(f"Worker cam{self._ipc_id} entering main loop")
+        tasks = [
+            asyncio.create_task(self._relay_reconnect_loop()),
+            asyncio.create_task(self._processing_loop()),
+            asyncio.create_task(self._status_broadcast_loop()),
+            asyncio.create_task(self._parent_watchdog_loop()),
+        ]
         try:
-            await asyncio.gather(
-                self._relay_reconnect_loop(),
-                self._processing_loop(),
-                self._status_broadcast_loop(),
+            # Stop the worker as soon as any loop exits (e.g. the parent
+            # watchdog detects that the main process is gone).
+            done, pending = await asyncio.wait(
+                tasks, return_when=asyncio.FIRST_COMPLETED
             )
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+            for task in done:
+                if task.cancelled():
+                    continue
+                exc = task.exception()
+                if exc is not None and not isinstance(exc, (KeyboardInterrupt, SystemExit)):
+                    if self.logger:
+                        self.logger.error(f"Worker cam{self._ipc_id} fatal error: {exc}")
         except (KeyboardInterrupt, SystemExit):
             pass
         except Exception as e:
@@ -126,7 +146,53 @@ class InferenceWorker:
                 self.logger.error(f"Worker cam{self._ipc_id} fatal error: {e}")
         finally:
             self._running = False
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             await self._shutdown()
+
+    # ------------------------------------------------------------------
+    # Parent process liveness
+    # ------------------------------------------------------------------
+
+    def _is_parent_alive(self) -> bool:
+        """Return False if the parent (main) process has exited."""
+        parent = self._parent_process
+        if parent is None:
+            # Not running as a multiprocessing child (e.g. unit tests)
+            return True
+        try:
+            return bool(parent.is_alive())
+        except Exception:
+            return True
+
+    def _ensure_parent_alive(self) -> None:
+        if not self._is_parent_alive():
+            raise RuntimeError("Parent process is gone")
+
+    async def _parent_watchdog_loop(self) -> None:
+        """Exit the worker if the main process dies unexpectedly.
+
+        When the parent is killed (crash / taskkill / power loss of the
+        launcher) the worker must not stay alive as an orphan: it would keep
+        decoding RTSP and consuming CPU/GPU resources.
+        """
+        while self._running:
+            try:
+                await asyncio.sleep(self.PARENT_CHECK_INTERVAL)
+                if not self._is_parent_alive():
+                    if self.logger:
+                        self.logger.warning(
+                            f"Worker cam{self._ipc_id}: parent process exited, shutting down"
+                        )
+                    self._running = False
+                    return
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                if self.logger:
+                    self.logger.error(f"Worker cam{self._ipc_id} parent watchdog error: {e}")
 
     # ------------------------------------------------------------------
     # Initialization
@@ -134,6 +200,7 @@ class InferenceWorker:
 
     async def _initialize(self) -> None:
         self.config = load_config(self._config_path)
+        self._ensure_parent_alive()
 
         # Give each worker its own log file so writes don't interleave
         log_config = self.config.get_logging_config()
@@ -214,6 +281,7 @@ class InferenceWorker:
         )
 
         # Inference — load only this camera's models
+        self._ensure_parent_alive()
         inference_config = self.config.get("inference", {})
         self._inference_manager = build_multi_model_manager(
             algorithm_configs=self._algorithm_configs,
@@ -423,6 +491,33 @@ class InferenceWorker:
 # Module-level entry point (must be importable for multiprocessing spawn)
 # ------------------------------------------------------------------
 
+def _configure_parent_death_signal() -> None:
+    """On Linux, ask the kernel to terminate this worker when its parent dies.
+
+    This complements the event-loop watchdog: it works even if the worker is
+    blocked in native code and cannot run Python code.
+    """
+    if not sys.platform.startswith("linux"):
+        return
+    try:
+        import ctypes
+        import signal
+
+        libc = ctypes.CDLL("libc.so.6", use_errno=True)
+        PR_SET_PDEATHSIG = 1
+        libc.prctl.argtypes = [
+            ctypes.c_int,
+            ctypes.c_ulong,
+            ctypes.c_ulong,
+            ctypes.c_ulong,
+            ctypes.c_ulong,
+        ]
+        libc.prctl.restype = ctypes.c_int
+        libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+    except Exception:
+        pass
+
+
 def run_inference_worker(
     ipc_id: int,
     config_path: str,
@@ -430,8 +525,16 @@ def run_inference_worker(
     relay_port: int,
 ) -> None:
     """Entry point for multiprocessing.Process(target=run_inference_worker)."""
+    # Make sure this worker is terminated if the main process goes away
+    _configure_parent_death_signal()
+    try:
+        parent = multiprocessing.parent_process()
+        if parent is not None and not parent.is_alive():
+            return
+    except Exception:
+        pass
+
     # Ensure working-directory-relative paths resolve correctly in the child process
-    import os
     script_dir = Path(__file__).resolve().parent.parent.parent  # ai_service/
     os.chdir(script_dir)
 

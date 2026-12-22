@@ -107,6 +107,21 @@ class ProcessManager:
         self.logger.info("ProcessManager: all workers stopped")
 
     # ------------------------------------------------------------------
+    # Process cleanup helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _dispose_process(process: Optional[multiprocessing.Process]) -> None:
+        """Release OS handles of an already exited process object."""
+        if process is None:
+            return
+        try:
+            if not process.is_alive():
+                process.close()
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
     # State helpers
     # ------------------------------------------------------------------
 
@@ -141,6 +156,9 @@ class ProcessManager:
                 st.status = "stopped"
                 if not st.stopped_at:
                     st.stopped_at = _now_str()
+            # Release OS handles for the dead process and drop the reference
+            self._dispose_process(p)
+            st.process = None
             return
 
         # No process handle
@@ -215,6 +233,7 @@ class ProcessManager:
                     p.kill()
                     p.join(timeout=2)
             st.exit_code = p.exitcode
+            self._dispose_process(p)
         st.process = None
         st.status = "stopped"
         st.last_error = None
