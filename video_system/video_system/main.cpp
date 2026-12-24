@@ -24,7 +24,7 @@ int main(int argc, char *argv[])
 #endif
     QUIHelper::initMain(false);
     QApplication a(argc, argv);
-    a.setWindowIcon(QIcon(":/main.ico"));
+    a.setWindowIcon(QIcon(":/maritime-vision.ico"));
 
     //强制指定启动窗体方便测试
     AppConfig::IndexStart = 0;

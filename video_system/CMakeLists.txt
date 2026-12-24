@@ -23,6 +23,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
 endif()
 add_definitions(-DQT_MESSAGELOGCONTEXT)
 
+
 # 功能模块开关
 option(openglx "Enable OpenGL rendering" ON)
 option(audiox "Enable audio support" ON)

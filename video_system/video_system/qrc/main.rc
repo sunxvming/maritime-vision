@@ -4,7 +4,7 @@
 #  include <windows.h>
 # endif
 
-IDI_ICON1	ICON	DISCARDABLE	"main.ico"
+IDI_ICON1	ICON	DISCARDABLE	"maritime-vision.ico"
 
 VS_VERSION_INFO VERSIONINFO
         FILEVERSION 2023,2,8,0
@@ -23,13 +23,13 @@ VS_VERSION_INFO VERSIONINFO
                 BEGIN
                         BLOCK "040904b0"
                         BEGIN
-                                VALUE "CompanyName", "WX: feiyangqingyun  QQ: 517216493\0"
+                                VALUE "CompanyName", "MAPPSERI\0"
                                 VALUE "FileDescription", "video_system\0"
-                                VALUE "FileVersion", "2023,2,8.0\0"
+                                VALUE "FileVersion", "1.0\0"
                                 VALUE "LegalCopyright", "Copyright (C) 2023\0"
                                 VALUE "OriginalFilename", "video_system.exe\0"
                                 VALUE "ProductName", "video_system\0"
-                                VALUE "ProductVersion", "2023,2,8.0\0"
+                                VALUE "ProductVersion", "2026,12,1.0\0"
                         END
                 END
                 BLOCK "VarFileInfo"

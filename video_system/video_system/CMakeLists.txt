@@ -34,6 +34,11 @@ add_executable(video_system
     ${MAIN_RESOURCES}
 )
 
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set_property(TARGET ${PROJECT_NAME}  PROPERTY WIN32_EXECUTABLE true)
+endif()
+
+
 # 设置预编译头文件
 if(MSVC)
     target_precompile_headers(video_system PRIVATE ${PRECOMPILE_HEADER})
@@ -42,6 +47,11 @@ endif()
 # Windows资源文件
 if(WIN32)
     target_sources(video_system PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/qrc/main.rc)
+    # main.rc 引用的 ico 不在 RC 编译器的依赖跟踪范围内，
+    # 显式声明依赖，避免只替换 ico 时跳过资源重新编译
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/qrc/main.rc PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/qrc/maritime-vision.ico"
+    )
 endif()
 
 # 包含目录

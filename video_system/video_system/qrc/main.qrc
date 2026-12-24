@@ -1,7 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>logo.svg</file>
-        <file>main.ico</file>
+        <file>maritime-vision.ico</file>
         <file>font/city.json</file>
         <file>image/bg_banner.jpg</file>
         <file>image/bg_splash.jpg</file>
